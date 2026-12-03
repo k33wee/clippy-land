@@ -20,6 +20,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 tokio = { version = "1.53.2", features = ["full"] }
 toml = "1.1.8"
 wl-clipboard-rs = "0.9.4"
+async-io = "2.6"
 wayland-backend = "0.3"
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "unstable"] }
@@ -27,6 +28,11 @@ wayland-protocols-misc = { version = "0.3.12", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
 wayland-scanner = "0.31"
 xkbcommon = "0.8"
+zbus = "5.19"
+
+[dev-dependencies]
+# Same versions as the normal dependencies; used by the end-to-end test binary.
+wl-clipboard-rs = "0.9.4"
 zbus = "5.19"
 
 [dependencies.i18n-embed]

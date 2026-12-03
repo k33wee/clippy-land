@@ -22,6 +22,11 @@ pub struct AppModel {
     pub(in crate::app) settings: AppSettings,
     pub(in crate::app) popup: Option<Id>,
     pub(in crate::app) popup_surface: Option<PopupSurface>,
+    /// Popup whose surface is being destroyed; a new popup waits for it, so
+    /// iced never rebuilds the dying window with the state of the next one.
+    pub(in crate::app) closing_popup: Option<Id>,
+    /// Toggle request received while `closing_popup` was still set.
+    pub(in crate::app) pending_open: Option<PendingOpen>,
     /// Copy/paste work held until the backend confirms this popup was destroyed.
     pub(in crate::app) pending_paste:
         Option<(Id, cosmic::iced::Task<cosmic::Action<crate::app::Message>>)>,
@@ -149,6 +154,15 @@ pub enum FocusPart {
     Pin,
     /// The delete button.
     Remove,
+}
+
+/// Which toggle path asked for the popup that is waiting to open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::app) enum PendingOpen {
+    /// Panel icon click: popup anchored to the applet button.
+    IconClick,
+    /// Keyboard shortcut through the IPC toggle: own layer surface.
+    IpcToggle,
 }
 
 /// Kind of surface currently showing the popup.

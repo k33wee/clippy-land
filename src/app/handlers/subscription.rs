@@ -41,6 +41,18 @@ pub(super) fn subscription(app: &AppModel) -> Subscription<Message> {
         ipc::toggle_watcher(),
     ];
 
+    if app.closing_popup.is_some() {
+        // The dying surface reports back only while we are waiting for it.
+        subs.push(cosmic::iced::event::listen_with(
+            |event, _status, window_id| match event {
+                cosmic::iced::Event::Window(cosmic::iced::window::Event::Closed) => {
+                    Some(Message::PopupDestroyed(window_id))
+                }
+                _ => None,
+            },
+        ));
+    }
+
     if app.popup.is_some() {
         use cosmic::iced::core::keyboard;
         use cosmic::iced::event::{listen_raw, listen_with};

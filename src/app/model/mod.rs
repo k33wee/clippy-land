@@ -5,5 +5,5 @@ mod timing;
 
 pub use state::{AppModel, FocusPart, SettingsDraft};
 pub(in crate::app) use state::{
-    HistoryItem, ImageMiBError, ImagePreview, PopupSurface, parse_image_mib,
+    HistoryItem, ImageMiBError, ImagePreview, PendingOpen, PopupSurface, parse_image_mib,
 };

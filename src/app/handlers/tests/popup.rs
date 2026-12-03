@@ -1,5 +1,5 @@
 use super::*;
-use crate::app::model::PopupSurface;
+use crate::app::model::{PendingOpen, PopupSurface};
 
 #[test]
 fn popup_closed_clears_popup_and_search() {
@@ -78,14 +78,102 @@ fn reopening_popup_cancels_paste_waiting_for_old_popup_to_close() {
     app.popup_surface = Some(PopupSurface::LayerSurface);
     dispatch(&mut app, Message::CopyFromHistory(0));
     dispatch(&mut app, Message::ToggleViaIpc);
-    let new_popup = app.popup.expect("new popup should be open");
     assert!(
         app.pending_paste.is_none(),
-        "reopening must cancel immediately"
+        "reopening must cancel immediately, even while the toggle waits"
+    );
+    assert_eq!(app.pending_open, Some(PendingOpen::IpcToggle));
+    assert!(
+        app.popup.is_none(),
+        "the old surface is still being destroyed"
     );
     dispatch(&mut app, Message::PopupClosed(id));
     assert!(app.pending_paste.is_none());
+    dispatch(&mut app, Message::PopupDestroyed(id));
+    let new_popup = app.popup.expect("new popup should be open");
+    assert!(app.pending_open.is_none());
+    dispatch(&mut app, Message::PopupClosed(id));
+    assert!(app.pending_paste.is_none());
     assert_eq!(app.popup, Some(new_popup));
+}
+
+#[test]
+fn toggle_waits_for_the_closing_surface_before_opening_a_new_popup() {
+    let mut app = AppModel::default();
+    dispatch(&mut app, Message::ToggleViaIpc);
+    let first = app.popup.expect("popup should open");
+    dispatch(&mut app, Message::ToggleViaIpc);
+    assert!(app.popup.is_none());
+    assert_eq!(app.closing_popup, Some(first));
+
+    dispatch(&mut app, Message::TogglePopup);
+    assert!(
+        app.popup.is_none(),
+        "no second popup while the first is dying"
+    );
+    assert_eq!(app.pending_open, Some(PendingOpen::IconClick));
+
+    dispatch(
+        &mut app,
+        Message::PopupDestroyed(cosmic::iced::window::Id::unique()),
+    );
+    assert!(
+        app.popup.is_none(),
+        "an unrelated window closing changes nothing"
+    );
+    assert_eq!(app.closing_popup, Some(first));
+
+    dispatch(&mut app, Message::PopupDestroyed(first));
+    let second = app
+        .popup
+        .expect("the pending toggle opens after the surface is gone");
+    assert_ne!(second, first);
+    assert_eq!(app.closing_popup, None);
+    assert!(app.pending_open.is_none());
+    assert_eq!(app.popup_surface, Some(PopupSurface::AnchoredPopup));
+}
+
+#[test]
+fn pending_toggle_opens_after_the_timeout_when_the_backend_never_confirms() {
+    let mut app = AppModel::default();
+    dispatch(&mut app, Message::ToggleViaIpc);
+    let first = app.popup.expect("popup should open");
+    dispatch(&mut app, Message::ToggleViaIpc);
+    dispatch(&mut app, Message::ToggleViaIpc);
+    assert!(app.popup.is_none());
+
+    dispatch(&mut app, Message::PendingOpenTimeout);
+
+    assert!(app.popup.is_some());
+    assert_eq!(app.closing_popup, None);
+    assert!(app.pending_open.is_none());
+    assert_eq!(app.popup_surface, Some(PopupSurface::LayerSurface));
+    let _ = first;
+}
+
+#[test]
+fn pending_open_timeout_without_a_waiting_toggle_is_ignored() {
+    let mut app = AppModel::default();
+    dispatch(&mut app, Message::ToggleViaIpc);
+    let popup = app.popup.unwrap();
+
+    dispatch(&mut app, Message::PendingOpenTimeout);
+
+    assert_eq!(app.popup, Some(popup));
+    assert!(app.closing_popup.is_none());
+}
+
+#[test]
+fn closing_a_popup_clears_keyboard_focus_for_the_next_one() {
+    let mut app = AppModel::default();
+    dispatch(&mut app, Message::ToggleViaIpc);
+    app.keyboard_focus = Some((0, crate::app::model::FocusPart::Entry));
+    app.hovered_focus = Some((0, crate::app::model::FocusPart::Pin));
+
+    dispatch(&mut app, Message::ToggleViaIpc);
+
+    assert!(app.keyboard_focus.is_none());
+    assert!(app.hovered_focus.is_none());
 }
 
 #[test]

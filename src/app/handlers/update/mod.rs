@@ -8,10 +8,17 @@ mod settings;
 mod shared;
 
 use crate::app::{AppModel, Message};
+use crate::services::clipboard::ClipboardEntry;
 use cosmic::prelude::*;
 
 /// Routes `message` to the handler that owns it and returns the work to run.
 pub(super) fn update(app: &mut AppModel, message: Message) -> Task<cosmic::Action<Message>> {
+    if let Message::DebugHistory(slot) = message {
+        if let Ok(mut slot) = slot.lock() {
+            *slot = Some(history_summary(app));
+        }
+        return Task::none();
+    }
     if let Message::OpenAboutLink(url) = message {
         return Task::perform(
             async move {
@@ -70,4 +77,38 @@ pub(super) fn update(app: &mut AppModel, message: Message) -> Task<cosmic::Actio
 /// Cached thumbnail handles for the entries that already carry one.
 pub(super) fn warm_thumbnail_handles(app: &mut AppModel) {
     popup::warm_for_first_popup(app);
+}
+
+/// Textual snapshot of the model for the debug IPC; see `DebugService::history`.
+fn history_summary(app: &AppModel) -> String {
+    use std::fmt::Write as _;
+
+    let mut summary = String::new();
+    for item in &app.history {
+        let pinned = u8::from(item.pinned);
+        match &item.entry {
+            ClipboardEntry::Text(text) => {
+                let _ = writeln!(summary, "text {pinned} {}", text.replace('\n', " "));
+            }
+            ClipboardEntry::Image { mime, bytes, .. } => {
+                let _ = writeln!(summary, "image {pinned} {mime} {}", bytes.len());
+            }
+        }
+    }
+    let popup = if app.popup.is_some() {
+        "open"
+    } else {
+        "closed"
+    };
+    let _ = writeln!(summary, "popup {popup}");
+    match app.hovered_index {
+        Some(index) => {
+            let _ = writeln!(summary, "hover {index}");
+        }
+        None => {
+            let _ = writeln!(summary, "hover none");
+        }
+    }
+    let _ = writeln!(summary, "search {}", app.search_query);
+    summary
 }

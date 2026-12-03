@@ -66,9 +66,9 @@ test:
 test-wayland:
     CLIPPY_LAND_RUN_WAYLAND_TESTS=1 cargo test -- --ignored
 
-# Run UI-level Wayland E2E clipboard tests via --toggle
+# Run end-to-end clipboard flows against the live COSMIC session (D-Bus + Wayland)
 e2e:
-    ./tests/e2e/run.sh
+    CLIPPY_LAND_RUN_E2E=1 cargo test --test e2e -- --nocapture
 
 # Point the installed desktop entry at the debug wrapper
 enable-debug-wrapper:

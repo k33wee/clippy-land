@@ -9,6 +9,10 @@ pub enum Message {
     /// Toggle popup triggered externally via the --toggle CLI flag.
     ToggleViaIpc,
     PopupClosed(Id),
+    /// The surface of a popup we asked to destroy is really gone.
+    PopupDestroyed(Id),
+    /// Safety net: a popup waiting for its predecessor's surface gave up waiting.
+    PendingOpenTimeout,
     PopupOpened(Id),
     PopupRedraw(Id),
     /// Sent when a window loses focus, used to close the layer surface popup.
@@ -70,4 +74,7 @@ pub enum Message {
     ActivateSelection,
     /// Escape key behavior: close overlay first, then popup.
     EscapePressed,
+    /// Debug IPC only: fill the slot with a summary of the model for the test
+    /// that asked for it through `io.github.k33wee.ClippyLand.Debug`.
+    DebugHistory(std::sync::Arc<std::sync::Mutex<Option<String>>>),
 }

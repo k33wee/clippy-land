@@ -15,6 +15,9 @@ use cosmic::iced::window::Id;
 use cosmic::prelude::*;
 
 pub(super) fn view(app: &AppModel) -> Element<'_, Message> {
+    if std::env::var_os("CLIPPY_LAND_DEBUG_VIEW").is_some() {
+        crate::log_line!("[clippy-land view] main window popup={:?}", app.popup);
+    }
     popup::view(app)
 }
 

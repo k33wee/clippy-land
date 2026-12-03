@@ -149,3 +149,17 @@ If relevant
 
 - Timing logs are enabled by the debug wrapper via `CLIPPY_LAND_DEBUG_TIMING=1`.
 - The wrapper is meant for diagnostics; normal installs keep using the standard launcher by default.
+- `CLIPPY_LAND_DEBUG_CLIPBOARD=1` logs clipboard watcher decisions to stderr.
+- `CLIPPY_LAND_DEBUG_VIEW=1` logs the model state of every popup view build to stderr.
+- `CLIPPY_LAND_DEBUG_IPC=1` serves `io.github.k33wee.ClippyLand.Debug` on
+  `/io/github/k33wee/ClippyLand/Debug` (next to the `Toggle` interface): `Key` (`down`, `up`,
+  `left`, `right`, `enter`, `escape`, `q`, `icon`) feeds the popup the messages real key presses
+  produce, `Search` replaces the query, and `History` returns the history and popup state. The
+  end-to-end tests drive the applet through it; nothing is typed into other windows.
+
+## Automation without the debug interface
+
+```bash
+busctl --user call io.github.k33wee.ClippyLand /io/github/k33wee/ClippyLand \
+    io.github.k33wee.ClippyLand Toggle
+```

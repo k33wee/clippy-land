@@ -56,8 +56,22 @@ pub(crate) fn selected_text_overlay(app: &AppModel, visible: &[usize]) -> Option
 }
 
 /// Popup window content for the surface with the given `id`.
-pub(super) fn view_window(app: &AppModel, _id: Id) -> Element<'_, Message> {
+pub(super) fn view_window(app: &AppModel, id: Id) -> Element<'_, Message> {
     let build_started = Instant::now();
+    if std::env::var_os("CLIPPY_LAND_DEBUG_VIEW").is_some() {
+        crate::log_line!(
+            "[clippy-land view] window {id:?} popup={:?} surface={:?} ready={} hovered={:?} focus={:?} search={:?} history={} overlay={:?} preview_open={}",
+            app.popup,
+            app.popup_surface,
+            app.popup_controls_ready,
+            app.hovered_index,
+            app.keyboard_focus,
+            app.search_query,
+            app.history.len(),
+            app.text_overlay_index,
+            app.image_preview.is_some()
+        );
+    }
     let visible = filtered_indices(app);
     let is_layer = app.popup_surface == Some(crate::app::model::PopupSurface::LayerSurface);
     let flexible_height = if is_layer {

@@ -268,7 +268,7 @@ just test-wayland
 just e2e
 ```
 
-E2E tests require a Wayland session and helper tools such as `wl-copy`, `wl-paste`, and `wtype`.
+E2E tests need a Wayland session and a session bus: they start the applet with an isolated bus name and config, drive the popup over D-Bus (no keystrokes are injected into other windows, auto-paste is disabled), and restore the clipboard afterwards.
 
 </details>
 
