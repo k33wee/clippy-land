@@ -1,6 +1,7 @@
 mod actions;
 mod clipboard;
 mod history_limits;
+mod history_order;
 mod hover;
 mod ipc;
 mod navigation;
@@ -9,6 +10,7 @@ mod preview;
 mod scrolling;
 mod search;
 mod settings;
+mod subscription_keys;
 
 pub(super) use crate::app::model::{FocusPart, HistoryItem};
 pub(super) use crate::app::view;

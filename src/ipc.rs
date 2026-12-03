@@ -113,3 +113,76 @@ fn ipc_timing_log(message: impl std::fmt::Display) {
         crate::log_line!("[clippy-land timing] {message}");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Only these tests touch `CLIPPY_LAND_BUS_NAME`; every other reader goes
+    // through `bus_name()` at process start, outside the test harness.
+    fn with_bus_name_env<R>(value: Option<&str>, test: impl FnOnce() -> R) -> R {
+        use std::sync::Mutex;
+        static LOCK: Mutex<()> = Mutex::new(());
+        let _guard = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        // SAFETY: the environment lock above serializes the only writers, and
+        // no other thread reads this variable while the guard is held.
+        unsafe {
+            match value {
+                Some(value) => std::env::set_var(BUS_NAME_ENV, value),
+                None => std::env::remove_var(BUS_NAME_ENV),
+            }
+        }
+        let result = test();
+        unsafe { std::env::remove_var(BUS_NAME_ENV) };
+        result
+    }
+
+    #[test]
+    fn well_known_names_are_valid_and_distinct() {
+        assert!(zbus::names::WellKnownName::try_from(BUS_NAME).is_ok());
+        assert_eq!(BUS_NAME, INTERFACE_NAME);
+        assert_ne!(BUS_NAME, OBJECT_PATH);
+        assert!(OBJECT_PATH.starts_with('/'));
+    }
+
+    #[test]
+    fn bus_name_defaults_to_the_well_known_name() {
+        with_bus_name_env(None, || assert_eq!(bus_name(), BUS_NAME));
+    }
+
+    #[test]
+    fn bus_name_honors_a_non_empty_override_and_ignores_blank_values() {
+        with_bus_name_env(Some("io.github.k33wee.ClippyLand.Test"), || {
+            assert_eq!(bus_name(), "io.github.k33wee.ClippyLand.Test");
+        });
+        with_bus_name_env(Some(""), || assert_eq!(bus_name(), BUS_NAME));
+    }
+
+    #[test]
+    fn unix_timestamp_ms_is_after_the_epoch() {
+        let now = unix_timestamp_ms().expect("system clock is after the unix epoch");
+        assert!(now > 1_600_000_000_000);
+        assert!(
+            unix_timestamp_ms().unwrap() >= now,
+            "monotonic enough for durations"
+        );
+    }
+
+    #[test]
+    fn zbus_errors_map_to_io_errors_without_panic() {
+        let err = dbus_io_error(zbus::Error::Address("unix:path=/nonexistent".into()));
+        assert_eq!(err.kind(), std::io::ErrorKind::Other);
+    }
+
+    #[tokio::test]
+    async fn toggle_service_delivers_the_ipc_message_and_survives_a_closed_receiver() {
+        let (output, mut input) = mpsc::channel(4);
+        let service = ToggleService { output };
+
+        service.toggle().await;
+        assert!(matches!(input.try_recv(), Ok(Message::ToggleViaIpc)));
+
+        input.close();
+        service.toggle().await; // receiver closed: must not panic
+    }
+}

@@ -450,3 +450,213 @@ mod tests {
         let _ = fs::remove_dir_all(path.parent().expect("manifest has parent"));
     }
 }
+
+#[cfg(test)]
+mod edge_case_tests {
+    use super::*;
+    use crate::app::pinned_history::tests_support::unique_manifest_path;
+    use bytes::Bytes;
+
+    fn text_item(text: &str) -> HistoryItem {
+        HistoryItem {
+            entry: ClipboardEntry::Text(text.to_string()),
+            pinned: true,
+        }
+    }
+
+    fn image_item(hash: u64, thumbnail: Option<Vec<u8>>) -> HistoryItem {
+        HistoryItem {
+            entry: ClipboardEntry::Image {
+                mime: "image/png".to_string(),
+                bytes: Bytes::from_static(&[1, 2, 3, 4]),
+                hash,
+                thumbnail_png: thumbnail.map(Bytes::from),
+            },
+            pinned: true,
+        }
+    }
+
+    fn manifest_toml(path: &Path, extra: &str) -> String {
+        let blob_dir = blob_dir_for(path);
+        std::fs::create_dir_all(&blob_dir).unwrap();
+        std::fs::write(
+            blob_dir.join("entry-0000-00000000000000aa-4.bin"),
+            [1, 2, 3, 4],
+        )
+        .unwrap();
+        format!(
+            "schema_version = 1\n[[entries]]\nkind = \"image\"\nmime = \"image/png\"\nhash = 170\nbytes_len = 4\nbytes_file = \"entry-0000-00000000000000aa-4.bin\"\n{extra}\n"
+        )
+    }
+
+    #[test]
+    fn load_returns_empty_for_schema_mismatch_and_corrupt_manifests() {
+        let path = unique_manifest_path("schema-mismatch");
+        std::fs::write(&path, "schema_version = 2\nentries = []\n").unwrap();
+        assert!(load_from_path(&path, 10).is_empty());
+
+        std::fs::write(&path, "not = [valid toml").unwrap();
+        assert!(load_from_path(&path, 10).is_empty());
+
+        std::fs::write(&path, "schema_version = 1\n").unwrap();
+        assert!(load_from_path(&path, 10).is_empty());
+
+        assert!(load_from_path(&path.with_extension("missing"), 10).is_empty());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn load_rejects_blob_paths_that_escape_the_blob_directory() {
+        let path = unique_manifest_path("traversal");
+        std::fs::write(&path, manifest_toml(&path, "")).unwrap();
+        let raw = fs::read_to_string(&path).unwrap();
+        let outside = path.parent().unwrap().join("outside.bin");
+        std::fs::write(&outside, [1, 2, 3, 4]).unwrap();
+
+        let manifest_with_escape =
+            raw.replace("entry-0000-00000000000000aa-4.bin", "../outside.bin");
+        std::fs::write(&path, &manifest_with_escape).unwrap();
+        assert!(
+            load_from_path(&path, 10).is_empty(),
+            "{manifest_with_escape}"
+        );
+
+        let absolute = raw.replace(
+            "entry-0000-00000000000000aa-4.bin",
+            outside.to_str().unwrap(),
+        );
+        std::fs::write(&path, &absolute).unwrap();
+        assert!(load_from_path(&path, 10).is_empty());
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn load_skips_entries_with_missing_fields_or_wrong_blob_length() {
+        let path = unique_manifest_path("missing-fields");
+        std::fs::write(
+            &path,
+            "schema_version = 1\n[[entries]]\nkind = \"text\"\ntext = \"ok\"\n\n[[entries]]\nkind = \"text\"\n\n[[entries]]\nkind = \"image\"\nmime = \"image/png\"\nhash = 1\nbytes_len = 4\n",
+        )
+        .unwrap();
+        let loaded = load_from_path(&path, 10);
+        assert_eq!(loaded.len(), 1);
+
+        let wrong_length = manifest_toml(&path, "").replace("bytes_len = 4", "bytes_len = 5");
+        std::fs::write(&path, wrong_length).unwrap();
+        assert!(
+            load_from_path(&path, 10).is_empty(),
+            "blob length must match the manifest"
+        );
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn load_tolerates_a_missing_thumbnail_file() {
+        let path = unique_manifest_path("missing-thumbnail");
+        std::fs::write(
+            &path,
+            manifest_toml(
+                &path,
+                "thumbnail_file = \"entry-0000-00000000000000aa-thumbnail.png\"\n",
+            ),
+        )
+        .unwrap();
+
+        let loaded = load_from_path(&path, 10);
+        match &loaded[0].entry {
+            ClipboardEntry::Image { thumbnail_png, .. } => assert!(thumbnail_png.is_none()),
+            ClipboardEntry::Text(_) => panic!("expected image entry"),
+        }
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn save_removes_stale_blobs_but_keeps_files_still_referenced() {
+        let path = unique_manifest_path("blob-cleanup");
+        let blob_dir = blob_dir_for(&path);
+        std::fs::create_dir_all(&blob_dir).unwrap();
+        std::fs::write(blob_dir.join("entry-0000-00000000000000ff-4.bin"), [9]).unwrap();
+        std::fs::create_dir_all(blob_dir.join("stale-dir")).unwrap();
+        std::fs::write(blob_dir.join("stale-dir/old.bin"), [8]).unwrap();
+        let mut history = VecDeque::new();
+        history.push_back(image_item(0xaa, Some(vec![1, 2, 3])));
+
+        save_to_path(&history, &path).unwrap();
+
+        let mut kept: Vec<String> = std::fs::read_dir(&blob_dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        kept.sort();
+        assert_eq!(
+            kept,
+            vec![
+                "entry-0000-00000000000000aa-4.bin".to_string(),
+                "entry-0000-00000000000000aa-thumbnail.png".to_string(),
+            ]
+        );
+        assert_eq!(load_from_path(&path, 10).len(), 1);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn save_caps_persisted_pins_at_the_global_maximum() {
+        let path = unique_manifest_path("cap");
+        let mut history = VecDeque::new();
+        for i in 0..(AppSettings::MAX_PINNED + 3) {
+            history.push_back(text_item(&format!("pin {i}")));
+        }
+
+        save_to_path(&history, &path).unwrap();
+
+        let file: PinnedHistoryFile = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(file.entries.len(), AppSettings::MAX_PINNED);
+        assert_eq!(file.entries[0].text.as_deref(), Some("pin 0"));
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn path_helpers_are_stable() {
+        let path = Path::new("/state/clippy-land/pinned-history.toml");
+        assert_eq!(
+            blob_dir_for(path),
+            PathBuf::from("/state/clippy-land/pinned-history.blobs")
+        );
+        assert_eq!(
+            temp_path_for(path),
+            PathBuf::from("/state/clippy-land/.pinned-history.toml.tmp")
+        );
+        assert_eq!(
+            image_bytes_file_name(7, 0xabc, 12),
+            "entry-0007-0000000000000abc-12.bin"
+        );
+        assert_eq!(
+            image_thumbnail_file_name(7, 0xabc),
+            "entry-0007-0000000000000abc-thumbnail.png"
+        );
+        assert_eq!(
+            safe_blob_path(Path::new("/b"), "ok.bin"),
+            Some(PathBuf::from("/b/ok.bin"))
+        );
+        assert_eq!(safe_blob_path(Path::new("/b"), "../escape.bin"), None);
+        assert_eq!(safe_blob_path(Path::new("/b"), "dir/file.bin"), None);
+        assert_eq!(safe_blob_path(Path::new("/b"), ""), None);
+    }
+}
+
+#[cfg(test)]
+mod tests_support {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    pub(super) fn unique_manifest_path(test_name: &str) -> PathBuf {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock should be after unix epoch")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("clippy-land-{test_name}-{unique}"));
+        std::fs::create_dir_all(&dir).expect("test directory should be creatable");
+        dir.join("pinned-history.toml")
+    }
+}

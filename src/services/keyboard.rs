@@ -552,3 +552,53 @@ mod tests {
         assert_eq!(std::fs::read(&output).unwrap(), expected.as_bytes());
     }
 }
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::{KEY_LEFTCTRL, KEY_LEFTSHIFT, PasteShortcut, monotonic_ms};
+    use std::time::Duration;
+
+    #[test]
+    fn terminal_detection_is_case_insensitive_and_limited_to_known_ids() {
+        assert_eq!(
+            PasteShortcut::for_app_id(Some("AlacRitty")),
+            PasteShortcut::CtrlShiftV
+        );
+        assert_eq!(
+            PasteShortcut::for_app_id(Some("FOOT")),
+            PasteShortcut::CtrlShiftV
+        );
+        assert_eq!(
+            PasteShortcut::for_app_id(Some("org.gnome.Console")),
+            PasteShortcut::CtrlShiftV
+        );
+        assert_eq!(PasteShortcut::for_app_id(Some("")), PasteShortcut::CtrlV);
+        assert_eq!(
+            PasteShortcut::for_app_id(Some("firefox")),
+            PasteShortcut::CtrlV
+        );
+        assert_eq!(
+            PasteShortcut::for_app_id(Some("kitty-document-viewer")),
+            PasteShortcut::CtrlV
+        );
+        assert_eq!(PasteShortcut::for_app_id(None), PasteShortcut::CtrlV);
+    }
+
+    #[test]
+    fn modifier_keys_are_pressed_left_to_right() {
+        assert_eq!(PasteShortcut::CtrlV.modifier_keys(), &[KEY_LEFTCTRL]);
+        assert_eq!(
+            PasteShortcut::CtrlShiftV.modifier_keys(),
+            &[KEY_LEFTCTRL, KEY_LEFTSHIFT]
+        );
+    }
+
+    #[test]
+    fn monotonic_timestamp_never_goes_backwards() {
+        let first = monotonic_ms();
+        std::thread::sleep(Duration::from_millis(2));
+        let second = monotonic_ms();
+        assert!(second >= first);
+        assert!(second < u32::MAX);
+    }
+}

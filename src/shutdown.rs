@@ -223,3 +223,32 @@ mod tests {
         let _ = std::io::Write::write_all(&mut std::io::stderr().lock(), b"still fine\n");
     }
 }
+
+#[cfg(test)]
+mod exit_tests {
+    use super::*;
+
+    #[test]
+    fn connection_lost_exits_with_success_in_the_reporting_thread() {
+        const CHILD: &str = "connection_lost_child";
+        if std::env::var_os("CLIPPY_LAND_TEST_CONNECTION_LOST").is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", CHILD, "--nocapture"])
+                .env("CLIPPY_LAND_TEST_CONNECTION_LOST", "1")
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            assert_eq!(status.code(), Some(0), "the applet must exit cleanly");
+            return;
+        }
+
+        std::thread::Builder::new()
+            .name("service".into())
+            .spawn(|| connection_lost("test service", "Broken pipe (os error 32)"))
+            .unwrap()
+            .join()
+            .unwrap();
+        panic!("connection_lost must not return");
+    }
+}

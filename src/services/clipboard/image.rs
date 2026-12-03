@@ -357,3 +357,30 @@ pub(super) fn log_image_too_large(len: usize) {
         len, max_image_bytes
     ));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{sample_source_coordinate, thumbnail_dimensions};
+
+    #[test]
+    fn thumbnail_dimensions_never_upscale_and_keep_aspect_ratio() {
+        assert_eq!(thumbnail_dimensions(10, 20, 400), (10, 20));
+        assert_eq!(thumbnail_dimensions(400, 400, 400), (400, 400));
+        assert_eq!(thumbnail_dimensions(2000, 1000, 400), (400, 200));
+        assert_eq!(thumbnail_dimensions(1000, 2000, 400), (200, 400));
+        assert_eq!(thumbnail_dimensions(1001, 1000, 400), (400, 400));
+        // A sliver collapses to one pixel instead of disappearing.
+        assert_eq!(thumbnail_dimensions(10_000, 1, 400), (400, 1));
+    }
+
+    #[test]
+    fn sample_source_coordinate_picks_pixel_centers_inside_the_source() {
+        assert_eq!(sample_source_coordinate(0, 400, 2000), 2);
+        assert_eq!(sample_source_coordinate(399, 400, 2000), 1997);
+        assert_eq!(sample_source_coordinate(0, 1, 1), 0);
+        // Upscaling never indexes past the last source pixel.
+        assert_eq!(sample_source_coordinate(3, 4, 2), 1);
+        assert_eq!(sample_source_coordinate(0, 3, 2), 0);
+        assert_eq!(sample_source_coordinate(1, 3, 2), 1);
+    }
+}

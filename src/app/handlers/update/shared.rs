@@ -203,3 +203,140 @@ pub(super) fn parse_u32_field(input: &str) -> Result<u32, FieldError> {
     }
     trimmed.parse::<u32>().map_err(|_| FieldError::NotAnInteger)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::model::HistoryItem;
+    use crate::services::clipboard::ClipboardEntry;
+
+    fn push_text(app: &mut AppModel, text: &str) {
+        app.history.push_back(HistoryItem {
+            entry: ClipboardEntry::Text(text.to_string()),
+            pinned: false,
+        });
+    }
+
+    fn push_image(app: &mut AppModel, hash: u64, thumbnail_png: Option<Vec<u8>>) {
+        app.history.push_back(HistoryItem {
+            entry: ClipboardEntry::Image {
+                mime: "image/png".to_string(),
+                bytes: vec![1, 2, 3, 4].into(),
+                hash,
+                thumbnail_png: thumbnail_png.map(Into::into),
+            },
+            pinned: false,
+        });
+    }
+
+    #[test]
+    fn parse_numeric_fields_reject_blank_then_non_numeric_input() {
+        assert_eq!(parse_usize_field("   "), Err(FieldError::Required));
+        assert_eq!(parse_u32_field(""), Err(FieldError::Required));
+        assert_eq!(parse_usize_field("twelve"), Err(FieldError::NotAnInteger));
+        assert_eq!(parse_usize_field("-1"), Err(FieldError::NotAnInteger));
+        assert_eq!(parse_u32_field("4.5"), Err(FieldError::NotAnInteger));
+        assert_eq!(
+            parse_usize_field("18446744073709551616"),
+            Err(FieldError::NotAnInteger)
+        );
+    }
+
+    #[test]
+    fn parse_numeric_fields_accept_trimmed_values() {
+        assert_eq!(parse_usize_field(" 42 "), Ok(42));
+        assert_eq!(parse_u32_field("\t1920\n"), Ok(1920));
+        assert_eq!(parse_usize_field("0"), Ok(0));
+    }
+
+    #[test]
+    fn field_error_messages_are_distinct_non_empty_strings() {
+        assert!(!FieldError::Required.message().is_empty());
+        assert!(!FieldError::NotAnInteger.message().is_empty());
+        assert_ne!(
+            FieldError::Required.message(),
+            FieldError::NotAnInteger.message()
+        );
+    }
+
+    #[test]
+    fn cache_thumbnail_handle_only_caches_images_that_already_have_a_thumbnail() {
+        let mut app = AppModel::default();
+        let text = ClipboardEntry::Text("text".to_string());
+        let without_thumbnail = ClipboardEntry::Image {
+            mime: "image/png".to_string(),
+            bytes: vec![1, 2, 3, 4].into(),
+            hash: 1,
+            thumbnail_png: None,
+        };
+        let with_thumbnail = ClipboardEntry::Image {
+            mime: "image/png".to_string(),
+            bytes: vec![1, 2, 3, 4].into(),
+            hash: 2,
+            thumbnail_png: Some(vec![1, 2, 3].into()),
+        };
+
+        cache_thumbnail_handle(&mut app, &text);
+        cache_thumbnail_handle(&mut app, &without_thumbnail);
+        assert!(app.thumbnail_handles.is_empty());
+
+        cache_thumbnail_handle(&mut app, &with_thumbnail);
+        assert!(app.thumbnail_handles.contains_key(&(2, 4)));
+    }
+
+    #[test]
+    fn prune_thumbnail_handles_drops_every_cache_entry_for_removed_images() {
+        let mut app = AppModel::default();
+        push_image(&mut app, 1, Some(vec![1]));
+        app.thumbnail_handles
+            .insert((1, 4), ImageHandle::from_bytes(vec![1]));
+        app.thumbnail_handles
+            .insert((2, 4), ImageHandle::from_bytes(vec![2]));
+        app.image_dimensions.insert((1, 4), Some((10, 10)));
+        app.image_dimensions.insert((2, 4), Some((20, 20)));
+        app.image_dimensions.insert((3, 4), None);
+        app.failed_thumbnails.insert((1, 4));
+        app.failed_thumbnails.insert((2, 4));
+
+        prune_thumbnail_handles(&mut app);
+
+        assert_eq!(
+            app.thumbnail_handles.keys().copied().collect::<Vec<_>>(),
+            vec![(1, 4)]
+        );
+        assert_eq!(
+            app.image_dimensions.keys().copied().collect::<Vec<_>>(),
+            vec![(1, 4)]
+        );
+        assert_eq!(app.image_dimensions.get(&(1, 4)), Some(&Some((10, 10))));
+        assert_eq!(
+            app.failed_thumbnails.iter().copied().collect::<Vec<_>>(),
+            vec![(1, 4)]
+        );
+    }
+
+    #[test]
+    fn warm_thumbnail_handles_populates_cache_without_overwriting_existing_handles() {
+        let mut app = AppModel::default();
+        push_image(&mut app, 5, Some(vec![9, 9]));
+        push_text(&mut app, "no thumbnail");
+        app.thumbnail_handles
+            .insert((5, 4), ImageHandle::from_bytes(vec![7]));
+
+        warm_thumbnail_handles(&mut app);
+
+        assert_eq!(app.thumbnail_handles.len(), 1);
+        assert!(app.thumbnail_handles.contains_key(&(5, 4)));
+    }
+
+    #[test]
+    fn row_has_preview_follows_text_overlay_rules_and_always_allows_images() {
+        let mut app = AppModel::default();
+        push_text(&mut app, "short");
+        push_image(&mut app, 0, None);
+
+        assert!(!row_has_preview(&app, 0));
+        assert!(row_has_preview(&app, 1));
+        assert!(!row_has_preview(&app, 2));
+    }
+}

@@ -1,4 +1,4 @@
-use super::image::clipboard_entry_from_image_path;
+use super::image::{clipboard_entry_from_image_bytes, clipboard_entry_from_image_path};
 use super::uri::parse_first_local_path_from_uri_list;
 use super::*;
 use ::image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
@@ -174,8 +174,8 @@ fn streamed_preview_obeys_cancellation_during_decode() {
 fn encode_large_test_png() -> Vec<u8> {
     let img = RgbaImage::from_fn(1024, 768, |x, y| {
         let mixed = x
-            .wrapping_mul(0x9E37_79B9)
-            .wrapping_add(y.wrapping_mul(0x85EB_CA6B));
+            .wrapping_mul(0x9e37_79b9)
+            .wrapping_add(y.wrapping_mul(0x85eb_ca6b));
         Rgba([
             mixed as u8,
             mixed.rotate_left(11) as u8,
@@ -301,4 +301,190 @@ fn wayland_clipboard_image_round_trip() {
         }
         ClipboardEntry::Text(_) => panic!("expected image entry"),
     }
+}
+
+fn encode(format: ImageFormat, width: u32, height: u32) -> Vec<u8> {
+    let image = DynamicImage::ImageRgb8(::image::RgbImage::from_pixel(
+        width,
+        height,
+        ::image::Rgb([25, 75, 150]),
+    ));
+    let mut encoded = Vec::new();
+    image
+        .write_to(&mut Cursor::new(&mut encoded), format)
+        .expect("test image encoding should work");
+    encoded
+}
+
+// These tests only read the process-wide limits: lowering them here would make
+// the decoding tests that run in parallel fail spuriously.
+#[test]
+fn image_validity_follows_mime_and_default_dimension_limits() {
+    let png = encode(ImageFormat::Png, 4, 4);
+    let jpeg = encode(ImageFormat::Jpeg, 4, 4);
+    let webp = encode(ImageFormat::WebP, 4, 4);
+    let huge = encode(ImageFormat::Png, 9000, 1);
+
+    assert!(super::image::is_valid_image_bytes("image/png", &png));
+    assert!(super::image::is_valid_image_bytes("image/jpeg", &jpeg));
+    assert!(super::image::is_valid_image_bytes("image/webp", &webp));
+    assert!(!super::image::is_valid_image_bytes("image/png", &jpeg));
+    assert!(!super::image::is_valid_image_bytes("image/jpeg", &png));
+    assert!(!super::image::is_valid_image_bytes("image/webp", &[0; 16]));
+    assert!(!super::image::is_valid_image_bytes("image/bmp", &png));
+    assert!(!super::image::is_valid_image_bytes("image/png", &[]));
+    assert!(
+        !super::image::is_valid_image_bytes("image/png", &huge),
+        "width above the default limit is rejected"
+    );
+}
+
+#[test]
+fn image_entry_rejects_empty_and_oversized_images() {
+    assert!(clipboard_entry_from_image_bytes("image/png".to_string(), Vec::new()).is_none());
+    assert!(
+        clipboard_entry_from_image_bytes(
+            "image/png".to_string(),
+            encode(ImageFormat::Png, 9000, 1)
+        )
+        .is_none()
+    );
+}
+
+#[test]
+fn image_entry_hash_is_stable_and_depends_on_mime_and_bytes() {
+    let png = encode(ImageFormat::Png, 4, 4);
+    let first = clipboard_entry_from_image_bytes("image/png".to_string(), png.clone()).unwrap();
+    let again = clipboard_entry_from_image_bytes("image/png".to_string(), png.clone()).unwrap();
+    let other_mime =
+        clipboard_entry_from_image_bytes("image/jpeg".to_string(), encode(ImageFormat::Jpeg, 4, 4))
+            .unwrap();
+    assert!(
+        clipboard_entry_from_image_bytes("image/jpeg".to_string(), png.clone()).is_none(),
+        "the bytes must match the declared mime type"
+    );
+    let other_bytes =
+        clipboard_entry_from_image_bytes("image/png".to_string(), encode(ImageFormat::Png, 5, 5))
+            .unwrap();
+
+    let hash = |entry: &ClipboardEntry| match entry {
+        ClipboardEntry::Image { hash, .. } => *hash,
+        ClipboardEntry::Text(_) => panic!("expected image entry"),
+    };
+    assert_eq!(hash(&first), hash(&again));
+    assert_ne!(hash(&first), hash(&other_mime));
+    assert_ne!(hash(&first), hash(&other_bytes));
+    assert_eq!(first, again);
+}
+
+#[test]
+fn image_entry_respects_configured_byte_limit() {
+    let png = encode(ImageFormat::Png, 4, 4);
+    super::configure_limits(png.len() - 1, 8192);
+    assert!(
+        clipboard_entry_from_image_bytes("image/png".to_string(), png.clone()).is_none(),
+        "entries larger than the configured limit are rejected"
+    );
+    assert!(clipboard_entry_from_image_bytes("image/png".to_string(), Vec::new()).is_none());
+    super::configure_limits(
+        super::DEFAULT_MAX_IMAGE_BYTES,
+        super::DEFAULT_MAX_IMAGE_DIMENSION_PX,
+    );
+}
+
+#[test]
+fn image_entry_from_path_maps_extensions_and_ignores_unknown_or_missing_files() {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("time should be after unix epoch")
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("clippy-land-ext-{unique}"));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let mime_of = |path: &std::path::Path| {
+        clipboard_entry_from_image_path(path).map(|entry| match entry {
+            ClipboardEntry::Image { mime, .. } => mime,
+            ClipboardEntry::Text(_) => panic!("expected image entry"),
+        })
+    };
+
+    for (name, bytes, expected) in [
+        (
+            "photo.JPG",
+            encode(ImageFormat::Jpeg, 2, 2),
+            Some("image/jpeg"),
+        ),
+        (
+            "photo.jpeg",
+            encode(ImageFormat::Jpeg, 2, 2),
+            Some("image/jpeg"),
+        ),
+        (
+            "photo.WEBP",
+            encode(ImageFormat::WebP, 2, 2),
+            Some("image/webp"),
+        ),
+        ("notes.txt", b"not an image".to_vec(), None),
+        ("noext", encode(ImageFormat::Png, 2, 2), None),
+    ] {
+        let path = dir.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        assert_eq!(mime_of(&path), expected.map(str::to_string), "{name}");
+    }
+
+    assert!(clipboard_entry_from_image_path(&dir.join("missing.png")).is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn uri_list_parsing_skips_comments_foreign_schemes_and_decodes_escapes() {
+    let list = "# comment\n\nhttp://example.com/a.png\nfile:///tmp/a%2Fb%20c.png\nfile:///tmp/second.jpg\n";
+    assert_eq!(
+        parse_first_local_path_from_uri_list(list),
+        Some(PathBuf::from("/tmp/a/b c.png"))
+    );
+    assert_eq!(
+        parse_first_local_path_from_uri_list("file:///tmp/trailing%zz.png"),
+        None,
+        "a malformed escape makes the URI unusable"
+    );
+    // A trailing `%` without two following characters is copied verbatim.
+    assert_eq!(
+        parse_first_local_path_from_uri_list("file:///tmp/a%2"),
+        Some(PathBuf::from("/tmp/a%2"))
+    );
+    assert_eq!(
+        parse_first_local_path_from_uri_list("file:///tmp/100%.png"),
+        None,
+        "two characters after `%` must be hex digits"
+    );
+    assert_eq!(
+        parse_first_local_path_from_uri_list("file://"),
+        None,
+        "a scheme without a path yields nothing"
+    );
+    assert_eq!(
+        parse_first_local_path_from_uri_list("file:///tmp/a.png\r\nfile:///tmp/b.png"),
+        Some(PathBuf::from("/tmp/a.png")),
+        "CR terminates the URI"
+    );
+    assert_eq!(parse_first_local_path_from_uri_list(""), None);
+    assert_eq!(parse_first_local_path_from_uri_list("# only\n"), None);
+    assert_eq!(
+        parse_first_local_path_from_uri_list("file:///tmp/%C3%A9.png"),
+        Some(PathBuf::from("/tmp/é.png"))
+    );
+    assert_eq!(
+        parse_first_local_path_from_uri_list("file:///tmp/%FF.png"),
+        None
+    );
+}
+
+#[test]
+fn runtime_image_configuration_defaults_are_the_documented_ones() {
+    assert!(capture_images());
+    assert_eq!(max_image_bytes(), DEFAULT_MAX_IMAGE_BYTES);
+    assert_eq!(max_image_dimension_px(), DEFAULT_MAX_IMAGE_DIMENSION_PX);
+    assert_eq!(DEFAULT_MAX_IMAGE_BYTES, 8 * 1024 * 1024);
+    assert_eq!(DEFAULT_MAX_IMAGE_DIMENSION_PX, 8192);
 }
