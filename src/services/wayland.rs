@@ -32,14 +32,16 @@ pub fn initialize() {
             |raw| match adopt_socket(&raw, ui_fd).and_then(connection_from_socket) {
                 Ok(conn) => {
                     if std::env::var_os("CLIPPY_LAND_DEBUG_CLIPBOARD").is_some() {
-                        eprintln!(
+                        crate::log_line!(
                             "[clippy-land] using panel-granted privileged Wayland connection"
                         );
                     }
                     Some(conn)
                 }
                 Err(err) => {
-                    eprintln!("clippy-land: privileged Wayland connection unavailable ({err})");
+                    crate::log_line!(
+                        "clippy-land: privileged Wayland connection unavailable ({err})"
+                    );
                     None
                 }
             },

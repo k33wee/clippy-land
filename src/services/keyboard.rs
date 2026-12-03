@@ -256,7 +256,7 @@ fn send_paste(tracker: &super::toplevel::Tracker) -> Result<(), String> {
         .and_then(|snapshot| snapshot.focused_app_id.as_deref());
     let shortcut = PasteShortcut::for_app_id(app_id);
     if std::env::var_os("CLIPPY_LAND_DEBUG_CLIPBOARD").is_some() {
-        eprintln!("[clippy-land] paste shortcut: {shortcut:?}, app_id={app_id:?}");
+        crate::log_line!("[clippy-land] paste shortcut: {shortcut:?}, app_id={app_id:?}");
     }
     client
         .as_mut()
@@ -277,7 +277,7 @@ pub async fn delayed_paste(tracker: super::toplevel::Tracker) {
 
 fn log_paste_failure(reason: &str) {
     if std::env::var_os("CLIPPY_LAND_DEBUG_CLIPBOARD").is_some() {
-        eprintln!("[clippy-land] paste not synthesized: {reason}");
+        crate::log_line!("[clippy-land] paste not synthesized: {reason}");
     }
 }
 

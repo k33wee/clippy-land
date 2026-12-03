@@ -59,7 +59,7 @@ pub(in crate::app) fn save(history: &VecDeque<HistoryItem>) {
     };
 
     if let Err(err) = save_to_path(history, &path) {
-        eprintln!("failed to save pinned clipboard history: {err}");
+        crate::log_line!("failed to save pinned clipboard history: {err}");
     }
 }
 

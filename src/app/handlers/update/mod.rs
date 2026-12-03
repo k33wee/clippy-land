@@ -18,7 +18,7 @@ pub(super) fn update(app: &mut AppModel, message: Message) -> Task<cosmic::Actio
                     .await
                 {
                     Ok(status) if status.success() => {}
-                    result => eprintln!("Could not open About link: {result:?}"),
+                    result => crate::log_line!("Could not open About link: {result:?}"),
                 }
             },
             |_| cosmic::Action::None,

@@ -92,6 +92,6 @@ pub fn image_dimensions(mime: &str, bytes: &[u8]) -> Option<(u32, u32)> {
 
 pub(super) fn debug_log(message: impl std::fmt::Display) {
     if std::env::var_os("CLIPPY_LAND_DEBUG_CLIPBOARD").is_some() {
-        eprintln!("[clippy-land] {message}");
+        crate::log_line!("[clippy-land] {message}");
     }
 }

@@ -670,13 +670,25 @@ pub fn run(sender: tokio::sync::mpsc::Sender<ClipboardEntry>) {
     }
 
     loop {
-        if state.pending.is_none() && queue.blocking_dispatch(&mut state).is_err() {
+        let dispatched = match state.pending {
+            Some(_) => Ok(0),
+            None => queue.blocking_dispatch(&mut state),
+        };
+        if let Err(err) = dispatched {
+            // Only the subscription ends on `break`; the compositor going away
+            // ends the applet, see `shutdown`.
+            if crate::shutdown::is_connection_lost(&err) {
+                crate::shutdown::connection_lost("clipboard watching", err);
+            }
             break;
         }
         if let Some(Some(offer)) = state.pending.take() {
             let mimes = state.offers.get(&offer).cloned().unwrap_or_default();
             if let Some(entry) = read_offer(&offer, &mimes, &conn, &mut queue, &mut state) {
-                if drain_wayland_events(&conn, &mut queue, &mut state).is_err() {
+                if let Err(err) = drain_wayland_events(&conn, &mut queue, &mut state) {
+                    if crate::shutdown::is_connection_lost(&err) {
+                        crate::shutdown::connection_lost("clipboard watching", err);
+                    }
                     break;
                 }
                 if state.current.as_ref() != Some(&offer) {

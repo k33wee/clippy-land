@@ -75,14 +75,14 @@ pub fn toggle_watcher() -> Subscription<Message> {
                         futures_util::future::pending::<()>().await;
                     }
                     Err(err) => {
-                        eprintln!("Failed to start clippy-land D-Bus service: {err}");
+                        crate::log_line!("Failed to start clippy-land D-Bus service: {err}");
                         // Keep this subscription alive. Ending it would make iced repeatedly
                         // recreate a failing subscription and waste CPU.
                         futures_util::future::pending::<()>().await;
                     }
                 },
                 Err(err) => {
-                    eprintln!("Failed to configure clippy-land D-Bus service: {err}");
+                    crate::log_line!("Failed to configure clippy-land D-Bus service: {err}");
                     futures_util::future::pending::<()>().await;
                 }
             }
@@ -110,6 +110,6 @@ fn unix_timestamp_ms() -> std::io::Result<u128> {
 
 fn ipc_timing_log(message: impl std::fmt::Display) {
     if std::env::var_os("CLIPPY_LAND_DEBUG_TIMING").is_some() {
-        eprintln!("[clippy-land timing] {message}");
+        crate::log_line!("[clippy-land timing] {message}");
     }
 }

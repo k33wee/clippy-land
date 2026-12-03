@@ -197,7 +197,7 @@ impl cosmic::Application for AppModel {
 
 fn init_timing_log(label: &'static str, init_started: Instant, stage_elapsed: Duration) {
     if std::env::var_os("CLIPPY_LAND_DEBUG_TIMING").is_some() {
-        eprintln!(
+        crate::log_line!(
             "[clippy-land timing] init stage: {label} at {:.2}ms (stage={:.2}ms)",
             duration_ms(init_started.elapsed()),
             duration_ms(stage_elapsed)
