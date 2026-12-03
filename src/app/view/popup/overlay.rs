@@ -1,3 +1,5 @@
+//! Full popup overlays for text and image previews.
+
 use crate::app::model::ImagePreview;
 use crate::app::{Message, icons};
 use crate::fl;
@@ -19,6 +21,7 @@ fn header(title: String) -> Element<'static, Message> {
         .into()
 }
 
+/// Scrollable overlay showing the complete `text`.
 pub(super) fn text_overlay_layer(text: String) -> Element<'static, Message> {
     widget::container(
         widget::column::Column::new()

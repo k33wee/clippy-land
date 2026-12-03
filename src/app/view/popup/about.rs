@@ -1,9 +1,12 @@
+//! About page shown inside the popup.
+
 use crate::app::{Message, icons};
 use crate::fl;
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget;
 
+/// Version, license, and project links.
 pub(super) fn about_panel() -> Element<'static, Message> {
     let identity = widget::column::Column::new()
         .spacing(8)

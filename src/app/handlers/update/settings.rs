@@ -1,3 +1,5 @@
+//! The settings form: drafts, instant toggles, and validated apply.
+
 use super::shared::{parse_u32_field, parse_usize_field, prune_thumbnail_handles};
 use crate::app::model::ImageMiBError;
 use crate::app::model::SettingsDraft;
@@ -16,6 +18,7 @@ fn image_mib_error_message(error: ImageMiBError) -> String {
     }
 }
 
+/// Handles settings form messages; returns whether `message` was one of them.
 pub(super) fn handle(app: &mut AppModel, message: Message) -> bool {
     match message {
         Message::ToggleSettingsPanel => {

@@ -4,10 +4,12 @@ use cosmic::prelude::*;
 
 const TEXT_OVERLAY_KEYBOARD_SCROLL_DELTA: f32 = 48.0;
 
+/// Scrolls the text preview overlay up by one keyboard step.
 pub(super) fn scroll_text_overlay_up() -> Task<cosmic::Action<Message>> {
     scroll_text_overlay_by(-TEXT_OVERLAY_KEYBOARD_SCROLL_DELTA)
 }
 
+/// Scrolls the text preview overlay down by one keyboard step.
 pub(super) fn scroll_text_overlay_down() -> Task<cosmic::Action<Message>> {
     scroll_text_overlay_by(TEXT_OVERLAY_KEYBOARD_SCROLL_DELTA)
 }
@@ -19,6 +21,7 @@ fn scroll_text_overlay_by(delta_y: f32) -> Task<cosmic::Action<Message>> {
     )
 }
 
+/// Scrolls the history so the keyboard-selected row is visible.
 pub(super) fn scroll_selection_into_view(
     app: &AppModel,
     selected_index: usize,
@@ -54,6 +57,13 @@ fn visible_vertical_fraction(viewport: Viewport) -> f32 {
     }
 }
 
+/// Relative scroll offset that brings `selected_index` into view, or `None`
+/// when the list already shows it or there is nothing to scroll.
+///
+/// `current_top` is the viewport's current relative offset and
+/// `visible_fraction` the share of the content that is visible; either may be
+/// unknown before the first scroll event.
+#[must_use]
 pub(super) fn desired_scroll_y(
     current_top: Option<f32>,
     visible_fraction: Option<f32>,

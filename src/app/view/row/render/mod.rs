@@ -4,7 +4,8 @@ mod content;
 use super::super::style::{
     highlight_history_target, pressed_entry_button_style, transparent_entry_button_style,
 };
-use super::{HISTORY_ROW_HEIGHT, state::RowRenderState};
+use super::HISTORY_ROW_HEIGHT;
+use super::state::RowRenderState;
 use crate::app::Message;
 use crate::app::model::FocusPart;
 use cosmic::iced::{Alignment, Length};

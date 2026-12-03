@@ -1,3 +1,5 @@
+//! Icon handles used by the popup and the panel, created once and reused.
+
 use cosmic::widget;
 use std::sync::LazyLock;
 
@@ -24,6 +26,7 @@ fn symbolic_icon(name: &str) -> widget::icon::Handle {
     widget::icon::from_name(name).handle()
 }
 
+/// Returns the shared handle for a symbolic icon, loading it on first use.
 pub fn named_symbolic_icon(name: &str) -> widget::icon::Handle {
     match name {
         "edit-delete-symbolic" => REMOVE_ICON.clone(),
@@ -35,18 +38,22 @@ pub fn named_symbolic_icon(name: &str) -> widget::icon::Handle {
     }
 }
 
+/// Monochrome indicator shown in the panel.
 pub fn panel_icon() -> widget::icon::Handle {
     PANEL_ICON.clone()
 }
 
+/// Icon of the row action that opens a preview.
 pub fn preview_icon() -> widget::icon::Handle {
     PREVIEW_ICON.clone()
 }
 
+/// Icon of the row action that deletes an entry.
 pub fn remove_icon() -> widget::icon::Handle {
     REMOVE_ICON.clone()
 }
 
+/// Icon of the row action that pins an entry.
 pub fn pin_icon() -> widget::icon::Handle {
     PIN_ICON.clone()
 }
@@ -56,6 +63,7 @@ pub fn pin_icon_pinned() -> widget::icon::Handle {
     PIN_ICON.clone()
 }
 
+/// Loads every popup icon before the first popup opens.
 pub fn prewarm_popup_icons() {
     let _ = PANEL_ICON.clone();
     let _ = PREVIEW_ICON.clone();

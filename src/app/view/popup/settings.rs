@@ -1,9 +1,12 @@
+//! Settings page shown inside the popup.
+
 use crate::app::{AppModel, Message};
 use crate::fl;
 use cosmic::iced::Length;
 use cosmic::prelude::*;
 use cosmic::widget;
 
+/// Settings form bound to the draft values in `app`.
 pub(super) fn settings_panel(app: &AppModel) -> Element<'_, Message> {
     let history = widget::settings::section()
         .title(fl!("settings-history"))

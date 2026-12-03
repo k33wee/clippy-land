@@ -1,3 +1,5 @@
+//! Helpers shared by the update handlers: thumbnail caches and settings parsing.
+
 use crate::app::AppModel;
 use crate::app::view::summary::text_overlay_available;
 use crate::services::clipboard::ClipboardEntry;
@@ -6,6 +8,8 @@ use cosmic::prelude::*;
 
 const THUMBNAIL_DECODE_DELAY: tokio::time::Duration = tokio::time::Duration::from_millis(350);
 
+/// Caches the decoded handle of an image entry that already carries a
+/// thumbnail, so the first popup can show it without decoding.
 pub(super) fn cache_thumbnail_handle(app: &mut AppModel, entry: &ClipboardEntry) {
     let ClipboardEntry::Image {
         bytes,
@@ -22,6 +26,7 @@ pub(super) fn cache_thumbnail_handle(app: &mut AppModel, entry: &ClipboardEntry)
         .or_insert_with(|| ImageHandle::from_bytes(thumbnail_png.clone()));
 }
 
+/// Drops every thumbnail-related cache entry whose image left the history.
 pub(super) fn prune_thumbnail_handles(app: &mut AppModel) {
     let live: std::collections::HashSet<_> = app
         .history
@@ -36,6 +41,7 @@ pub(super) fn prune_thumbnail_handles(app: &mut AppModel) {
     app.failed_thumbnails.retain(|key| live.contains(key));
 }
 
+/// Caches handles for all persisted thumbnails before the popup opens.
 pub(super) fn warm_thumbnail_handles(app: &mut AppModel) {
     for item in &app.history {
         if let ClipboardEntry::Image {
@@ -52,12 +58,16 @@ pub(super) fn warm_thumbnail_handles(app: &mut AppModel) {
     }
 }
 
+/// Starts decoding the next image still lacking dimensions or a thumbnail,
+/// but only while the popup is open.
 pub(super) fn schedule_missing_thumbnails(
     app: &mut AppModel,
 ) -> Task<cosmic::Action<crate::app::Message>> {
     schedule_missing_thumbnails_after(app, tokio::time::Duration::ZERO)
 }
 
+/// Like [`schedule_missing_thumbnails`], debounced after a clipboard change
+/// and cancelling work scheduled before the change.
 pub(super) fn schedule_missing_thumbnails_after_clipboard_change(
     app: &mut AppModel,
 ) -> Task<cosmic::Action<crate::app::Message>> {
@@ -117,6 +127,7 @@ fn schedule_missing_thumbnails_after(
     Task::none()
 }
 
+/// Decodes the thumbnail of the image identified by `key` off the UI thread.
 pub(super) fn decode_thumbnail(
     mime: String,
     bytes: bytes::Bytes,
@@ -140,6 +151,7 @@ pub(super) fn decode_thumbnail(
     )
 }
 
+/// Reads the dimensions of the image identified by `key` off the UI thread.
 pub(super) fn decode_image_dimensions(
     mime: String,
     bytes: bytes::Bytes,
@@ -159,6 +171,8 @@ pub(super) fn decode_image_dimensions(
     )
 }
 
+/// Whether the history row at `idx` offers a text or image preview.
+#[must_use]
 pub(super) fn row_has_preview(app: &AppModel, idx: usize) -> bool {
     app.history
         .get(idx)
@@ -173,11 +187,15 @@ pub(super) fn row_has_preview(app: &AppModel, idx: usize) -> bool {
 /// Fluent messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum FieldError {
+    /// The field was blank.
     Required,
+    /// The field did not hold a whole number.
     NotAnInteger,
 }
 
 impl FieldError {
+    /// Localized message describing the failure.
+    #[must_use]
     pub(super) fn message(self) -> String {
         match self {
             Self::Required => crate::fl!("error-field-required"),
@@ -186,6 +204,8 @@ impl FieldError {
     }
 }
 
+/// Parses a whole number from a settings text field, ignoring surrounding
+/// whitespace.
 pub(super) fn parse_usize_field(input: &str) -> Result<usize, FieldError> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
@@ -196,6 +216,7 @@ pub(super) fn parse_usize_field(input: &str) -> Result<usize, FieldError> {
         .map_err(|_| FieldError::NotAnInteger)
 }
 
+/// Parses a 32-bit whole number; see [`parse_usize_field`].
 pub(super) fn parse_u32_field(input: &str) -> Result<u32, FieldError> {
     let trimmed = input.trim();
     if trimmed.is_empty() {

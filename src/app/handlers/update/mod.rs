@@ -1,3 +1,5 @@
+//! Message handlers, grouped by the part of the model they touch.
+
 mod clipboard;
 mod navigation;
 mod popup;
@@ -8,6 +10,7 @@ mod shared;
 use crate::app::{AppModel, Message};
 use cosmic::prelude::*;
 
+/// Routes `message` to the handler that owns it and returns the work to run.
 pub(super) fn update(app: &mut AppModel, message: Message) -> Task<cosmic::Action<Message>> {
     if let Message::OpenAboutLink(url) = message {
         return Task::perform(
@@ -64,6 +67,7 @@ pub(super) fn update(app: &mut AppModel, message: Message) -> Task<cosmic::Actio
     Task::none()
 }
 
+/// Cached thumbnail handles for the entries that already carry one.
 pub(super) fn warm_thumbnail_handles(app: &mut AppModel) {
     popup::warm_for_first_popup(app);
 }

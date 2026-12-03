@@ -105,6 +105,7 @@ fn monotonic_ms() -> u32 {
 /// How long to wait after closing the popup before injecting a paste shortcut.
 ///
 /// `CLIPPY_LAND_PASTE_DELAY_MS` overrides the default for debugging.
+#[must_use]
 pub fn paste_delay() -> Duration {
     std::env::var("CLIPPY_LAND_PASTE_DELAY_MS")
         .ok()
@@ -265,6 +266,9 @@ fn send_paste(tracker: &super::toplevel::Tracker) -> Result<(), String> {
 }
 
 /// Wait for focus to return, then ask the focused app to paste the clipboard.
+///
+/// Failures are logged, never surfaced: without the virtual-keyboard protocol
+/// the selection simply stays copied.
 pub async fn delayed_paste(tracker: super::toplevel::Tracker) {
     tokio::time::sleep(paste_delay()).await;
     let result = tokio::task::spawn_blocking(move || send_paste(&tracker))
@@ -482,19 +486,26 @@ mod tests {
     #[test]
     fn paste_delay_defaults_and_honors_override() {
         let previous = std::env::var_os("CLIPPY_LAND_PASTE_DELAY_MS");
+        // SAFETY: this is the only test touching `CLIPPY_LAND_PASTE_DELAY_MS`
+        // and no other thread reads it while the test runs.
         unsafe { std::env::remove_var("CLIPPY_LAND_PASTE_DELAY_MS") };
         assert_eq!(paste_delay(), Duration::from_millis(DEFAULT_PASTE_DELAY_MS));
 
         // The override is read per call, so a stale value is not cached.
+        // SAFETY: see the first `remove_var` in this test.
         unsafe { std::env::set_var("CLIPPY_LAND_PASTE_DELAY_MS", "1000") };
         assert_eq!(paste_delay(), Duration::from_millis(1000));
 
+        // SAFETY: see the first `remove_var` in this test.
         unsafe { std::env::set_var("CLIPPY_LAND_PASTE_DELAY_MS", "999999999") };
         assert_eq!(paste_delay(), Duration::from_millis(DEFAULT_PASTE_DELAY_MS));
 
-        match previous {
-            Some(value) => unsafe { std::env::set_var("CLIPPY_LAND_PASTE_DELAY_MS", value) },
-            None => unsafe { std::env::remove_var("CLIPPY_LAND_PASTE_DELAY_MS") },
+        // SAFETY: see the first `remove_var` in this test.
+        unsafe {
+            match previous {
+                Some(value) => std::env::set_var("CLIPPY_LAND_PASTE_DELAY_MS", value),
+                None => std::env::remove_var("CLIPPY_LAND_PASTE_DELAY_MS"),
+            }
         }
     }
 

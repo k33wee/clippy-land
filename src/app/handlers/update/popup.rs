@@ -1,8 +1,13 @@
+//! Popup lifecycle: toggling, open confirmation, focus loss, and the paste
+//! that waits for the popup to be destroyed first.
+
 use super::shared::{schedule_missing_thumbnails, warm_thumbnail_handles};
 use crate::app::{AppModel, Message};
 use cosmic::prelude::*;
 use std::time::Instant;
 
+/// Handles popup lifecycle messages (open, close, focus loss); returns
+/// `None` when `message` belongs to another handler.
 pub(super) fn handle(
     app: &mut AppModel,
     message: Message,
@@ -31,15 +36,13 @@ pub(super) fn handle(
             if app.popup.as_ref() == Some(&id) {
                 clear_popup_state(app, "popup closed before first redraw");
             }
-            if app
-                .pending_paste
-                .as_ref()
-                .is_some_and(|(popup, _)| *popup == id)
+            if let Some((pending_popup, _)) = app.pending_paste.as_ref()
+                && *pending_popup == id
             {
                 let (_, copy_task) = app
                     .pending_paste
                     .take()
-                    .expect("pending paste checked above");
+                    .expect("the pending paste checked above is still there");
                 // A newly opened popup must not receive a paste intended for
                 // the app behind the old one.
                 if app.popup.is_none() {
@@ -85,6 +88,9 @@ fn open_anchored_popup(app: &mut AppModel) -> Task<cosmic::Action<Message>> {
     crate::app::surfaces::open_anchored_popup(app)
 }
 
+/// Closes the popup after an entry action when the settings ask for it. With
+/// `paste_after_copy`, the copy task is held back until the backend confirms
+/// the popup was destroyed, so focus can return to the application first.
 pub(super) fn close_after_action(
     app: &mut AppModel,
     copy_task: Task<cosmic::Action<Message>>,

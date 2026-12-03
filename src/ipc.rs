@@ -13,12 +13,20 @@ use cosmic::iced::futures::SinkExt;
 use cosmic::iced::futures::channel::mpsc;
 use cosmic::iced::stream::channel;
 
+/// Well-known bus name owned by the running applet.
 pub(crate) const BUS_NAME: &str = "io.github.k33wee.ClippyLand";
+/// Object path that serves [`INTERFACE_NAME`].
 pub(crate) const OBJECT_PATH: &str = "/io/github/k33wee/ClippyLand";
+/// D-Bus interface exposing the `Toggle` method.
 pub(crate) const INTERFACE_NAME: &str = "io.github.k33wee.ClippyLand";
 const BUS_NAME_ENV: &str = "CLIPPY_LAND_BUS_NAME";
 
 /// Ask the running applet to toggle its popup over the user's session bus.
+///
+/// # Errors
+///
+/// Returns an error when the session bus is unreachable or no applet owns the
+/// bus name.
 pub fn send_toggle() -> std::io::Result<()> {
     let started_ms = unix_timestamp_ms().ok();
     let bus_name = bus_name();
@@ -90,6 +98,10 @@ pub fn toggle_watcher() -> Subscription<Message> {
     })
 }
 
+/// Bus name to use: `CLIPPY_LAND_BUS_NAME` when set and non-empty, else
+/// [`BUS_NAME`]; the override keeps tests and the e2e run away from the user's
+/// real applet.
+#[must_use]
 fn bus_name() -> String {
     std::env::var(BUS_NAME_ENV)
         .ok()

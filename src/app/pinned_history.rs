@@ -1,3 +1,6 @@
+//! Pinned clipboard entries persisted across sessions: a TOML manifest plus a
+//! sibling directory holding the image blobs and thumbnails.
+
 use crate::app::model::HistoryItem;
 use crate::services::clipboard::ClipboardEntry;
 use crate::settings::AppSettings;
@@ -45,6 +48,8 @@ enum PersistedEntryKind {
     Image,
 }
 
+/// Loads the pinned entries saved last time, newest-first, capped to the
+/// configured pin limit; empty when nothing usable was saved.
 pub(in crate::app) fn load(settings: &AppSettings) -> VecDeque<HistoryItem> {
     let Some(path) = pinned_history_path() else {
         return VecDeque::new();
@@ -53,6 +58,8 @@ pub(in crate::app) fn load(settings: &AppSettings) -> VecDeque<HistoryItem> {
     load_from_path(&path, settings.max_pinned.min(AppSettings::MAX_PINNED))
 }
 
+/// Persists the pinned entries of `history`, replacing the previous manifest
+/// and removing blobs that are no longer referenced. Failures are logged.
 pub(in crate::app) fn save(history: &VecDeque<HistoryItem>) {
     let Some(path) = pinned_history_path() else {
         return;
@@ -63,6 +70,7 @@ pub(in crate::app) fn save(history: &VecDeque<HistoryItem>) {
     }
 }
 
+/// Loads from an explicit `path`, keeping at most `max_pinned` entries.
 fn load_from_path(path: &Path, max_pinned: usize) -> VecDeque<HistoryItem> {
     let Ok(raw) = fs::read_to_string(path) else {
         return VecDeque::new();
@@ -84,6 +92,11 @@ fn load_from_path(path: &Path, max_pinned: usize) -> VecDeque<HistoryItem> {
         .collect()
 }
 
+/// Writes atomically through a temporary file, then prunes the blob directory.
+///
+/// # Errors
+///
+/// Returns an error when the manifest or any blob cannot be written.
 fn save_to_path(history: &VecDeque<HistoryItem>, path: &Path) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -233,6 +246,9 @@ fn default_pinned_history_path() -> Option<PathBuf> {
     Some(state_dir.join(STATE_DIR_NAME).join(MANIFEST_FILE_NAME))
 }
 
+/// Directory holding the blobs of the manifest at `path`: same directory, same
+/// stem, `.blobs` extension.
+#[must_use]
 fn blob_dir_for(path: &Path) -> PathBuf {
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     let stem = path
@@ -244,6 +260,10 @@ fn blob_dir_for(path: &Path) -> PathBuf {
     parent.join(format!("{stem}.blobs"))
 }
 
+/// Joins `file_name` onto `blob_dir`, refusing anything that is not a plain
+/// file name (no directories, no `..`), so a corrupted manifest cannot make
+/// the applet read outside the blob directory.
+#[must_use]
 fn safe_blob_path(blob_dir: &Path, file_name: &str) -> Option<PathBuf> {
     let path = Path::new(file_name);
     if path.file_name()?.to_str()? != file_name {
@@ -253,6 +273,8 @@ fn safe_blob_path(blob_dir: &Path, file_name: &str) -> Option<PathBuf> {
     Some(blob_dir.join(path))
 }
 
+/// Staging file `save_to_path` renames over `path`.
+#[must_use]
 fn temp_path_for(path: &Path) -> PathBuf {
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     let file_name = path
@@ -264,14 +286,24 @@ fn temp_path_for(path: &Path) -> PathBuf {
     parent.join(format!(".{file_name}.tmp"))
 }
 
+/// Blob file name of the image at `idx`: position, content hash, and length.
+#[must_use]
 fn image_bytes_file_name(idx: usize, hash: u64, bytes_len: usize) -> String {
     format!("entry-{idx:04}-{hash:016x}-{bytes_len}.bin")
 }
 
+/// Thumbnail file name of the image at `idx`.
+#[must_use]
 fn image_thumbnail_file_name(idx: usize, hash: u64) -> String {
     format!("entry-{idx:04}-{hash:016x}-thumbnail.png")
 }
 
+/// Deletes every file in `blob_dir` not listed in `blob_files_to_keep`, and
+/// the whole directory when nothing is left to keep.
+///
+/// # Errors
+///
+/// Returns an error when a stale file cannot be removed.
 fn cleanup_blob_dir(blob_dir: &Path, blob_files_to_keep: &HashSet<String>) -> io::Result<()> {
     if !blob_dir.exists() {
         return Ok(());

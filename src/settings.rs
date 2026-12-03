@@ -1,21 +1,35 @@
+//! Persistent user preferences, stored as TOML under the COSMIC config root.
+//!
+//! Values loaded from disk are clamped to the supported ranges by
+//! [`AppSettings::normalized`], so an edited or outdated config file can never
+//! produce an unusable applet.
+
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+/// User preferences; every field falls back to [`AppSettings::default`] when
+/// missing from the config file.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct AppSettings {
+    /// Config format version; always rewritten to 1 when saving.
     pub schema_version: u8,
     /// Record newly copied images, including images copied as local files.
     pub capture_images: bool,
     /// Paste the selected clipboard entry into the previously focused app.
+    /// Paste the selected clipboard entry into the previously focused app.
     pub paste_on_action: bool,
     /// Close the popup after copying or pasting an entry.
     pub close_popup_on_action: bool,
+    /// Newest-first entries kept in memory, pinned ones included.
     pub max_history: usize,
+    /// Pinned entries kept when the history is trimmed.
     pub max_pinned: usize,
+    /// Largest image transfer recorded from the clipboard, in bytes.
     pub max_image_bytes: usize,
+    /// Largest image width or height recorded from the clipboard, in pixels.
     pub max_image_dimension_px: u32,
 }
 
@@ -34,16 +48,29 @@ impl Default for AppSettings {
     }
 }
 
+// The numeric bounds below are inclusive on both ends.
 impl AppSettings {
+    /// Smallest supported history length.
     pub const MIN_HISTORY: usize = 30;
+    /// Largest supported history length.
     pub const MAX_HISTORY: usize = 5000;
+    /// Pinned history may be disabled entirely.
     pub const MIN_PINNED: usize = 0;
+    /// Largest supported number of pinned entries.
     pub const MAX_PINNED: usize = 500;
+    /// Smallest supported image size limit (256 KiB).
     pub const MIN_IMAGE_BYTES: usize = 256 * 1024;
+    /// Largest supported image size limit (64 MiB).
     pub const MAX_IMAGE_BYTES: usize = 64 * 1024 * 1024;
+    /// Smallest supported image dimension limit, in pixels.
     pub const MIN_IMAGE_DIMENSION_PX: u32 = 512;
+    /// Largest supported image dimension limit, in pixels.
     pub const MAX_IMAGE_DIMENSION_PX: u32 = 16384;
 
+    /// Clamps every field into its supported range and applies the
+    /// relationships between fields (auto-paste requires closing the popup,
+    /// pins never exceed the history length).
+    #[must_use]
     pub fn normalized(mut self) -> Self {
         self.schema_version = 1;
         if self.paste_on_action {
@@ -63,6 +90,8 @@ impl AppSettings {
         self
     }
 
+    /// Loads the settings from the configured path, or the defaults when the
+    /// file is missing, unreadable, or fails to parse.
     pub fn load() -> Self {
         let Some(path) = config_path() else {
             return Self::default();
@@ -71,6 +100,13 @@ impl AppSettings {
         Self::load_from_path(&path)
     }
 
+    /// Writes the normalized settings to the configured path, creating parent
+    /// directories as needed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no config path can be determined, or when the
+    /// file cannot be written.
     pub fn save(&self) -> io::Result<()> {
         let path = config_path().ok_or_else(|| {
             io::Error::new(
@@ -82,6 +118,7 @@ impl AppSettings {
         self.save_to_path(&path)
     }
 
+    /// Loads settings from `path`, falling back to the defaults like [`AppSettings::load`].
     pub(crate) fn load_from_path(path: &Path) -> Self {
         let Ok(raw) = fs::read_to_string(path) else {
             return Self::default();
@@ -92,6 +129,11 @@ impl AppSettings {
             .unwrap_or_else(|_| Self::default())
     }
 
+    /// Writes the normalized settings to `path`, like [`AppSettings::save`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when serialization or writing fails.
     pub(crate) fn save_to_path(&self, path: &Path) -> io::Result<()> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;

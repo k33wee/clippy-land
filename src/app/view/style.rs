@@ -1,3 +1,5 @@
+//! Theme-derived styles for rows, badges, and action buttons.
+
 use crate::app::Message;
 use cosmic::iced::{Background, Border, Color};
 use cosmic::prelude::*;
@@ -26,6 +28,8 @@ pub(super) fn layer_popup_style(theme: &cosmic::Theme) -> ContainerStyle {
     }
 }
 
+/// Highlights the clickable part of a row; `active` applies the hover or
+/// keyboard-focus background.
 pub(super) fn highlight_history_target<'a>(
     content: Element<'a, Message>,
     active: bool,
@@ -69,12 +73,16 @@ pub(super) fn transparent_icon_button_style(theme: &cosmic::Theme) -> ButtonStyl
     }
 }
 
+/// SVG recoloring that follows the container foreground.
+#[must_use]
 pub(super) fn container_on_svg_style() -> cosmic::theme::Svg {
     cosmic::theme::Svg::Custom(Rc::new(|theme| cosmic::iced::widget::svg::Style {
         color: Some(theme.current_container().component.on.into()),
     }))
 }
 
+/// SVG recoloring that follows the theme accent.
+#[must_use]
 pub(super) fn accent_svg_style() -> cosmic::theme::Svg {
     cosmic::theme::Svg::Custom(Rc::new(|theme| cosmic::iced::widget::svg::Style {
         color: Some(theme.cosmic().accent.base.into()),
@@ -96,13 +104,19 @@ pub(super) fn accent_icon_button_style(theme: &cosmic::Theme) -> ButtonStyle {
     }
 }
 
+/// Color intent of a row action button.
 #[derive(Clone, Copy)]
 pub(super) enum ControlTone {
+    /// Follows the regular foreground color.
     Neutral,
+    /// Uses the theme accent (pin toggles, primary actions).
     Accent,
+    /// Uses the destructive color (delete, clear).
     Destructive,
 }
 
+/// SVG recoloring for an icon drawn with the given `tone`.
+#[must_use]
 pub(super) fn control_svg_style(tone: ControlTone) -> cosmic::theme::Svg {
     match tone {
         ControlTone::Neutral => container_on_svg_style(),
@@ -130,6 +144,8 @@ fn control_button_style(theme: &cosmic::Theme, tone: ControlTone) -> ButtonStyle
     }
 }
 
+/// Button class for an icon button with the given `tone`.
+#[must_use]
 pub(super) fn control_button_class(tone: ControlTone) -> cosmic::theme::Button {
     cosmic::theme::Button::Custom {
         active: Box::new(move |_, theme| control_button_style(theme, tone)),
@@ -148,6 +164,7 @@ fn clear_button_style(theme: &cosmic::Theme, tone: ControlTone, opacity: f32) ->
 }
 
 /// A small neutral chip on its own strip, rather than a red footer pill.
+#[must_use]
 pub(super) fn quiet_clear_button_class() -> cosmic::theme::Button {
     cosmic::theme::Button::Custom {
         active: Box::new(|_, theme| clear_button_style(theme, ControlTone::Neutral, 0.10)),
@@ -157,6 +174,8 @@ pub(super) fn quiet_clear_button_class() -> cosmic::theme::Button {
     }
 }
 
+/// Background of the image-format badge on image rows.
+#[must_use]
 pub(super) fn image_badge_style(_: &cosmic::Theme) -> ContainerStyle {
     ContainerStyle {
         text_color: Some(Color::WHITE),
@@ -169,6 +188,7 @@ pub(super) fn image_badge_style(_: &cosmic::Theme) -> ContainerStyle {
     }
 }
 
+/// Flat, borderless style for the clickable body of a history row.
 pub(super) fn transparent_entry_button_style(theme: &cosmic::Theme) -> ButtonStyle {
     let c = theme.cosmic();
     let on_color: Color = theme.current_container().component.on.into();

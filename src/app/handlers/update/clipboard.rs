@@ -1,3 +1,5 @@
+//! Clipboard-change ingestion, thumbnail decoding, and history editing.
+
 use super::shared::{
     cache_thumbnail_handle, decode_image_dimensions, decode_thumbnail, prune_thumbnail_handles,
     schedule_missing_thumbnails, schedule_missing_thumbnails_after_clipboard_change,
@@ -10,6 +12,8 @@ use cosmic::prelude::*;
 
 use super::super::history;
 
+/// Handles clipboard, thumbnail, and history-editing messages; returns
+/// `None` when `message` belongs to another handler.
 pub(super) fn handle(
     app: &mut AppModel,
     message: Message,

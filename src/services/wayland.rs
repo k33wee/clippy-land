@@ -19,6 +19,9 @@ use wayland_client::Connection;
 static PRIVILEGED_CONNECTION: OnceLock<Option<Connection>> = OnceLock::new();
 
 /// Called from `main` before libcosmic or any worker threads are started.
+///
+/// Adopts the panel-granted socket in `X_PRIVILEGED_WAYLAND_SOCKET` and removes
+/// the variable so nothing else can claim the same descriptor.
 pub fn initialize() {
     let socket = std::env::var_os("X_PRIVILEGED_WAYLAND_SOCKET");
     // SAFETY: main calls this before starting any threads. Removing the owning
@@ -49,11 +52,17 @@ pub fn initialize() {
     });
 }
 
+/// Whether [`initialize`] adopted the panel-granted connection.
+#[must_use]
 pub fn has_privileged_connection() -> bool {
     PRIVILEGED_CONNECTION.get().is_some_and(Option::is_some)
 }
 
 /// A clone of the granted connection, or a fresh ordinary display connection.
+///
+/// # Errors
+///
+/// Returns a message describing the failure when no display is reachable.
 pub fn connection() -> Result<Connection, String> {
     select_connection(
         PRIVILEGED_CONNECTION.get().and_then(Option::as_ref),

@@ -1,3 +1,5 @@
+//! Popup layout: search, history list, footer, settings, and about.
+
 mod about;
 mod overlay;
 mod settings;
@@ -14,6 +16,7 @@ use std::time::Instant;
 
 const HISTORY_VIEWPORT_HEIGHT: f32 = 420.0;
 
+/// Main window content, shown when the applet runs outside the panel.
 pub(super) fn view(app: &AppModel) -> Element<'_, Message> {
     app.core
         .applet
@@ -37,6 +40,8 @@ pub(crate) fn filtered_indices(app: &AppModel) -> Vec<usize> {
     }
 }
 
+/// Text of the previewed row, resolved against the rows currently visible.
+#[must_use]
 pub(crate) fn selected_text_overlay(app: &AppModel, visible: &[usize]) -> Option<String> {
     let active_idx = app.text_overlay_index?;
     if !visible.contains(&active_idx) {
@@ -50,6 +55,7 @@ pub(crate) fn selected_text_overlay(app: &AppModel, visible: &[usize]) -> Option
     text_overlay_available(text).then(|| text.trim().to_string())
 }
 
+/// Popup window content for the surface with the given `id`.
 pub(super) fn view_window(app: &AppModel, _id: Id) -> Element<'_, Message> {
     let build_started = Instant::now();
     let visible = filtered_indices(app);
@@ -200,6 +206,8 @@ pub(super) fn view_window(app: &AppModel, _id: Id) -> Element<'_, Message> {
     }
 }
 
+/// Footer with the About and Settings buttons; `ready` is false until the
+/// popup has actually opened, in which case a placeholder keeps the height.
 fn history_header(ready: bool) -> Element<'static, Message> {
     if !ready {
         return widget::space().height(32).width(Length::Fill).into();
@@ -232,6 +240,8 @@ fn history_header(ready: bool) -> Element<'static, Message> {
         .into()
 }
 
+/// Placeholder shown instead of the list: `searching` selects the "no
+/// results" wording, and `is_layer` the larger layout of the shortcut popup.
 fn empty_history_state(searching: bool, is_layer: bool) -> Element<'static, Message> {
     let (icon, title, hint) = if searching {
         (

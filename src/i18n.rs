@@ -1,3 +1,6 @@
+//! Fluent localization: bundled catalogs, language selection, and the `fl!`
+//! macro used across the UI.
+
 use std::sync::LazyLock;
 
 use i18n_embed::{
@@ -7,6 +10,7 @@ use i18n_embed::{
 };
 use rust_embed::RustEmbed;
 
+/// Selects the best catalog for `requested_languages` and activates it.
 pub fn init(requested_languages: &[LanguageIdentifier]) {
     if let Err(why) = localizer().select(requested_languages) {
         crate::log_line!("error while loading fluent localizations: {why}");
@@ -22,6 +26,7 @@ pub fn localizer() -> Box<dyn Localizer> {
 #[folder = "i18n/"]
 struct Localizations;
 
+/// Loader holding the bundled catalogs; English is always loaded as fallback.
 pub static LANGUAGE_LOADER: LazyLock<FluentLanguageLoader> = LazyLock::new(|| {
     let loader: FluentLanguageLoader = fluent_language_loader!();
 

@@ -522,6 +522,7 @@ impl Tracker {
     /// Returns the latest snapshot, or `None` while the tracker has not yet
     /// processed any events (startup, unsupported compositor, sandboxed
     /// client).  Never blocks meaningfully.
+    #[must_use]
     pub fn snapshot(&self) -> Option<Snapshot> {
         self.snapshot.lock().ok().and_then(|guard| guard.clone())
     }

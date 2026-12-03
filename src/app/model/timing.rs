@@ -1,3 +1,6 @@
+//! Opt-in (`CLIPPY_LAND_DEBUG_TIMING`) tracing of how long a popup takes to
+//! open, from request to first redraw.
+
 use std::time::{Duration, Instant};
 
 use super::state::AppModel;

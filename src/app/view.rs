@@ -1,3 +1,5 @@
+//! Popup rendering: history list, previews, settings, and about pages.
+
 mod popup;
 mod row;
 mod style;

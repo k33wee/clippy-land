@@ -1,3 +1,5 @@
+//! Pointer hover and keyboard navigation over the filtered history.
+
 use super::shared::{prune_thumbnail_handles, row_has_preview};
 use crate::app::model::FocusPart;
 use crate::app::view::filtered_indices;
@@ -6,6 +8,8 @@ use crate::app::{AppModel, Message, pinned_history};
 use super::super::{history, scroll};
 use cosmic::prelude::*;
 
+/// Handles pointer and keyboard navigation of the history; returns `None`
+/// when `message` belongs to another handler.
 pub(super) fn handle(
     app: &mut AppModel,
     message: Message,

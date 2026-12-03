@@ -8,8 +8,10 @@ mod view;
 
 pub use messages::Message;
 pub use model::AppModel;
+/// Startup options chosen from the command line.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AppFlags {
+    /// Whether the popup should open as soon as the applet starts.
     pub open_popup_on_start: bool,
 }
 
@@ -26,14 +28,21 @@ use cosmic::iced::{Limits, Subscription, window::Id};
 use cosmic::prelude::*;
 use std::time::{Duration, Instant};
 
+/// Stable id of the history scrollable, used by scroll commands.
+#[must_use]
 pub(super) fn history_scroll_id() -> cosmic::iced::core::widget::Id {
     cosmic::iced::core::widget::Id::new("history-scroll")
 }
 
+/// Stable id of the text preview scrollable.
+#[must_use]
 pub(super) fn text_overlay_scroll_id() -> cosmic::iced::core::widget::Id {
     cosmic::iced::core::widget::Id::new("text-overlay-scroll")
 }
 
+/// Describes the layer surface used by the keyboard-shortcut popup for the
+/// given placement.
+#[must_use]
 pub(in crate::app) fn history_layer_surface_settings(
     id: Id,
     placement: surfaces::TogglePopupPlacement,

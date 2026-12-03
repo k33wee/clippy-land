@@ -1,3 +1,5 @@
+//! Per-row snapshot of the model used to render (and diff) history rows.
+
 use super::super::summary::{history_excerpt, summarize_one_line, text_overlay_available};
 use crate::app::AppModel;
 use crate::app::model::{FocusPart, HistoryItem};

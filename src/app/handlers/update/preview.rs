@@ -1,3 +1,5 @@
+//! Text and image preview overlays: opening them and applying decode results.
+
 use crate::app::model::ImagePreview;
 use crate::app::view::summary::text_overlay_available;
 use crate::app::{AppModel, Message};
@@ -90,6 +92,8 @@ fn start_pending(app: &mut AppModel) -> Task<cosmic::Action<Message>> {
     )
 }
 
+/// Handles preview open, close, and decode-result messages; returns `None`
+/// when `message` belongs to another handler.
 pub(super) fn handle(
     app: &mut AppModel,
     message: Message,

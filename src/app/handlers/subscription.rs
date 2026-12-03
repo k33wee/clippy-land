@@ -1,3 +1,6 @@
+//! Iced subscriptions: clipboard changes, the D-Bus toggle, and the keyboard
+//! events that only matter while the popup is open.
+
 use crate::app::{AppModel, Message};
 use crate::ipc;
 use crate::services::clipboard;
@@ -7,6 +10,7 @@ use futures_util::SinkExt;
 
 use cosmic::iced::core::keyboard::key::Named as NamedKey;
 
+/// Builds the subscriptions active for the current `app` state.
 pub(super) fn subscription(app: &AppModel) -> Subscription<Message> {
     struct ClipboardSubscription;
 
@@ -112,6 +116,8 @@ fn message_for_focus_event(
     }
 }
 
+/// Maps a special key pressed in the popup to its message, if it has one.
+#[must_use]
 pub(super) fn message_for_named_key(named: NamedKey) -> Option<Message> {
     match named {
         NamedKey::ArrowUp => Some(Message::KeyboardNavigateUp),
@@ -124,6 +130,8 @@ pub(super) fn message_for_named_key(named: NamedKey) -> Option<Message> {
     }
 }
 
+/// Maps a Latin letter pressed in the popup to its message, if it has one.
+#[must_use]
 pub(super) fn message_for_latin_key(ch: char) -> Option<Message> {
     match ch {
         'j' | 'J' => Some(Message::KeyboardNavigateDown),

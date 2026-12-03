@@ -1,3 +1,5 @@
+//! Row action buttons: pin, preview, and delete.
+
 use super::super::super::style::{
     ControlTone, control_button_class, control_svg_style, highlight_history_target,
 };
@@ -9,6 +11,7 @@ use cosmic::iced::Length;
 use cosmic::prelude::*;
 use cosmic::widget;
 
+/// Pin, preview, and delete buttons of a row.
 pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
     let pin_active = state.row_keyboard_focus == Some(FocusPart::Pin)
         || state.hovered_focus == Some(FocusPart::Pin);
@@ -46,6 +49,7 @@ pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
         .into()
 }
 
+/// Pin toggle; `active` marks the button as hovered or keyboard-focused.
 fn pin_button(state: &RowRenderState, active: bool) -> Element<'static, Message> {
     let tone = if state.pinned || active {
         ControlTone::Accent
@@ -84,6 +88,7 @@ fn pin_button(state: &RowRenderState, active: bool) -> Element<'static, Message>
     .into()
 }
 
+/// Delete button; `active` marks the button as hovered or keyboard-focused.
 fn remove_button(state: &RowRenderState, active: bool) -> Element<'static, Message> {
     let tone = if active {
         ControlTone::Destructive
@@ -113,6 +118,7 @@ fn remove_button(state: &RowRenderState, active: bool) -> Element<'static, Messa
     .into()
 }
 
+/// Preview button; `active` marks the button as hovered or keyboard-focused.
 fn preview_button(state: &RowRenderState, active: bool) -> Element<'static, Message> {
     let tone = if active {
         ControlTone::Accent

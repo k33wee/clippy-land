@@ -1,5 +1,12 @@
+//! `text/uri-list` parsing for images copied from file managers.
+
 use std::path::PathBuf;
 
+/// Returns the first local file URI in `uri_list`, percent-decoded.
+///
+/// Returns `None` when the list holds no `file://` URI or the first one has a
+/// malformed escape; non-file URIs, blank lines, and `#` comments are skipped.
+#[must_use]
 pub(super) fn parse_first_local_path_from_uri_list(uri_list: &str) -> Option<PathBuf> {
     for line in uri_list.lines() {
         let trimmed = line.trim();

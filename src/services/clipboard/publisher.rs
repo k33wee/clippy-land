@@ -19,6 +19,8 @@ use wayland_protocols_wlr::data_control::v1::client as wlr;
 const TEXT_MIMES: [&str; 3] = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING"];
 const TRANSFER_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Owns the clipboard selection with UTF-8 `text`; returns whether the
+/// compositor accepted the new source.
 pub(super) fn copy_text(text: &str) -> bool {
     copy(
         TEXT_MIMES.iter().map(|mime| (*mime).into()).collect(),
@@ -26,6 +28,8 @@ pub(super) fn copy_text(text: &str) -> bool {
     )
 }
 
+/// Owns the clipboard selection with an image; returns whether the compositor
+/// accepted the new source.
 pub(super) fn copy_image(mime: String, bytes: Bytes) -> bool {
     copy(vec![mime], bytes)
 }

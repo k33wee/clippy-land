@@ -20,6 +20,8 @@ pub(in crate::app) enum TogglePopupPlacement {
 }
 
 impl TogglePopupPlacement {
+    /// Width in logical pixels the popup content should assume.
+    #[must_use]
     pub(in crate::app) fn content_width(self) -> u32 {
         match self {
             Self::NearFocusedWindow { rect, .. } => rect.width as u32,
@@ -30,6 +32,7 @@ impl TogglePopupPlacement {
 
 /// Center on the focused window, constrained to its output's logical bounds.
 /// Missing toplevel or xdg-output support retains the active-monitor fallback.
+#[must_use]
 pub(in crate::app) fn plan_toggle_popup(snapshot: Option<Snapshot>) -> TogglePopupPlacement {
     let Some(Snapshot {
         focused_window: Some(window),

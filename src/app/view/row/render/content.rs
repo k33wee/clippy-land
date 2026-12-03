@@ -1,3 +1,5 @@
+//! Row captions: single-line summaries, links, and image metadata.
+
 use super::super::super::style::image_badge_style;
 use super::super::RowContent;
 use super::super::state::RowRenderState;
@@ -12,6 +14,8 @@ use cosmic::widget;
 
 const IMAGE_PREVIEW_HEIGHT: f32 = 96.0;
 
+/// Text or image caption of a row; `show_metadata` adds the image metadata
+/// line (used when the row is expanded by hover or keyboard focus).
 pub(super) fn row_label(state: &RowRenderState, show_metadata: bool) -> Element<'static, Message> {
     match &state.content {
         RowContent::Text {

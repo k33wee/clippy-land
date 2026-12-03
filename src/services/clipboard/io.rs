@@ -1,3 +1,5 @@
+//! One-shot clipboard access through `wl-clipboard-rs`, used when the applet
+//! runs without the panel-granted connection (standalone mode).
 #![allow(dead_code)]
 
 use super::image::{
