@@ -265,6 +265,13 @@ mod tests {
     }
 
     #[test]
+    fn flatpak_allows_settings_daemon_config_watchers() {
+        let manifest = include_str!("../../io.github.k33wee.clippy-land.json");
+        // Config watchers use dynamic CosmicSettingsDaemon.Config.* bus names.
+        assert!(manifest.contains("--talk-name=com.system76.CosmicSettingsDaemon.*"));
+    }
+
+    #[test]
     fn fallback_resolves_display_without_a_ui_socket() {
         assert_eq!(
             display_path(Some("wayland-1".into()), Some("/run/user/1000".into())).unwrap(),
