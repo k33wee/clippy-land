@@ -13,6 +13,9 @@ use cosmic::prelude::*;
 
 /// Routes `message` to the handler that owns it and returns the work to run.
 pub(super) fn update(app: &mut AppModel, message: Message) -> Task<cosmic::Action<Message>> {
+    if let Some(task) = super::persistence::handle(app, &message) {
+        return task;
+    }
     if let Message::DebugHistory(slot) = message {
         if let Ok(mut slot) = slot.lock() {
             *slot = Some(history_summary(app));
@@ -59,8 +62,8 @@ pub(super) fn update(app: &mut AppModel, message: Message) -> Task<cosmic::Actio
         return task;
     }
 
-    if settings::handle(app, message.clone()) {
-        return Task::none();
+    if let Some(task) = settings::handle(app, message.clone()) {
+        return task;
     }
 
     if let Some(task) = popup::handle(app, message.clone()) {
@@ -73,6 +76,9 @@ pub(super) fn update(app: &mut AppModel, message: Message) -> Task<cosmic::Actio
 
     Task::none()
 }
+
+#[cfg(test)]
+pub(super) use navigation::adjacent_focus_part;
 
 /// Cached thumbnail handles for the entries that already carry one.
 pub(super) fn warm_thumbnail_handles(app: &mut AppModel) {
@@ -101,6 +107,12 @@ fn history_summary(app: &AppModel) -> String {
         "closed"
     };
     let _ = writeln!(summary, "popup {popup}");
+    let private = if app.settings.private_mode {
+        "on"
+    } else {
+        "off"
+    };
+    let _ = writeln!(summary, "private {private}");
     match app.hovered_index {
         Some(index) => {
             let _ = writeln!(summary, "hover {index}");

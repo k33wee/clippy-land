@@ -19,6 +19,9 @@ fn image_preview_is_available_to_keyboard_navigation() {
     let mut app = image_app();
     app.hovered_index = Some(0);
     app.keyboard_focus = Some((0, FocusPart::Entry));
+    // Right reaches the actions in the order they are drawn: pin, then preview.
+    dispatch(&mut app, Message::MoveFocusRight);
+    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Pin)));
     dispatch(&mut app, Message::MoveFocusRight);
     assert_eq!(app.keyboard_focus, Some((0, FocusPart::Preview)));
     dispatch(&mut app, Message::ActivateSelection);

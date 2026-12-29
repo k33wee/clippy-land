@@ -182,7 +182,7 @@ fn escape_pressed_closes_popup_when_overlay_not_open() {
 }
 
 #[test]
-fn move_focus_right_cycles_entry_pin_remove() {
+fn move_focus_right_follows_the_buttons_as_drawn_entry_pin_remove() {
     let mut app = AppModel::default();
     app.history.push_back(text_item("item", false));
     app.hovered_index = Some(0);
@@ -199,7 +199,7 @@ fn move_focus_right_cycles_entry_pin_remove() {
 }
 
 #[test]
-fn move_focus_right_cycles_entry_preview_pin_remove_when_preview_available() {
+fn move_focus_right_goes_entry_pin_preview_remove_when_preview_available() {
     let mut app = AppModel::default();
     app.history
         .push_back(text_item("first line\nsecond line", false));
@@ -207,10 +207,10 @@ fn move_focus_right_cycles_entry_preview_pin_remove_when_preview_available() {
     app.keyboard_focus = Some((0, FocusPart::Entry));
 
     dispatch(&mut app, Message::MoveFocusRight);
-    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Preview)));
+    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Pin)));
 
     dispatch(&mut app, Message::MoveFocusRight);
-    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Pin)));
+    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Preview)));
 
     dispatch(&mut app, Message::MoveFocusRight);
     assert_eq!(app.keyboard_focus, Some((0, FocusPart::Remove)));
@@ -220,7 +220,28 @@ fn move_focus_right_cycles_entry_preview_pin_remove_when_preview_available() {
 }
 
 #[test]
-fn move_focus_left_cycles_entry_remove_pin() {
+fn move_focus_left_walks_the_actions_backwards() {
+    let mut app = AppModel::default();
+    app.history
+        .push_back(text_item("first line\nsecond line", false));
+    app.hovered_index = Some(0);
+    app.keyboard_focus = Some((0, FocusPart::Entry));
+
+    dispatch(&mut app, Message::MoveFocusLeft);
+    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Remove)));
+
+    dispatch(&mut app, Message::MoveFocusLeft);
+    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Preview)));
+
+    dispatch(&mut app, Message::MoveFocusLeft);
+    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Pin)));
+
+    dispatch(&mut app, Message::MoveFocusLeft);
+    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Entry)));
+}
+
+#[test]
+fn move_focus_left_skips_a_missing_preview() {
     let mut app = AppModel::default();
     app.history.push_back(text_item("item", false));
     app.hovered_index = Some(0);
@@ -237,24 +258,45 @@ fn move_focus_left_cycles_entry_remove_pin() {
 }
 
 #[test]
-fn move_focus_left_cycles_entry_remove_pin_preview_when_preview_available() {
-    let mut app = AppModel::default();
-    app.history
-        .push_back(text_item("first line\nsecond line", false));
-    app.hovered_index = Some(0);
-    app.keyboard_focus = Some((0, FocusPart::Entry));
-
-    dispatch(&mut app, Message::MoveFocusLeft);
-    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Remove)));
-
-    dispatch(&mut app, Message::MoveFocusLeft);
-    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Pin)));
-
-    dispatch(&mut app, Message::MoveFocusLeft);
-    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Preview)));
-
-    dispatch(&mut app, Message::MoveFocusLeft);
-    assert_eq!(app.keyboard_focus, Some((0, FocusPart::Entry)));
+fn adjacent_focus_part_cycles_over_the_actions_of_the_row() {
+    let order = |has_preview| {
+        let mut part = FocusPart::Entry;
+        let mut seen = vec![part];
+        for _ in 0..4 {
+            part = adjacent_focus_part(part, has_preview, true);
+            seen.push(part);
+        }
+        seen
+    };
+    assert_eq!(
+        order(false),
+        vec![
+            FocusPart::Entry,
+            FocusPart::Pin,
+            FocusPart::Remove,
+            FocusPart::Entry,
+            FocusPart::Pin
+        ]
+    );
+    assert_eq!(
+        order(true),
+        vec![
+            FocusPart::Entry,
+            FocusPart::Pin,
+            FocusPart::Preview,
+            FocusPart::Remove,
+            FocusPart::Entry
+        ]
+    );
+    // Left is the reverse of right.
+    assert_eq!(
+        adjacent_focus_part(FocusPart::Entry, true, false),
+        FocusPart::Remove
+    );
+    assert_eq!(
+        adjacent_focus_part(FocusPart::Remove, false, false),
+        FocusPart::Pin
+    );
 }
 
 #[test]

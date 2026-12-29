@@ -167,6 +167,53 @@ fn image_capture_toggle_save_failure_keeps_previous_setting() {
 }
 
 #[test]
+fn private_mode_switch_persists_from_the_header_and_from_settings() {
+    with_temporary_config(|path| {
+        let mut app = AppModel::default();
+        dispatch(&mut app, Message::TogglePrivateMode);
+        assert!(app.settings.private_mode);
+        assert!(AppSettings::load_from_path(path).private_mode);
+        assert!(app.settings_error.is_none());
+
+        dispatch(&mut app, Message::SettingsPrivateModeToggled(false));
+        assert!(!app.settings.private_mode);
+        assert!(!AppSettings::load_from_path(path).private_mode);
+
+        dispatch(&mut app, Message::SettingsPrivateModeToggled(true));
+        assert!(AppSettings::load_from_path(path).private_mode);
+
+        dispatch(&mut app, Message::TogglePrivateMode);
+        assert!(!app.settings.private_mode);
+        assert!(!AppSettings::load_from_path(path).private_mode);
+    });
+}
+
+#[test]
+fn private_mode_toggle_save_failure_keeps_previous_setting() {
+    with_temporary_config(|path| {
+        std::fs::create_dir(path).unwrap();
+        let mut app = AppModel::default();
+        dispatch(&mut app, Message::TogglePrivateMode);
+        std::fs::remove_dir(path).unwrap();
+        assert!(!app.settings.private_mode);
+        assert!(app.settings_error.is_some());
+    });
+}
+
+#[test]
+fn apply_settings_keeps_private_mode() {
+    with_temporary_config(|path| {
+        let mut app = settings_app();
+        app.settings.private_mode = true;
+
+        dispatch(&mut app, Message::ApplySettings);
+
+        assert!(app.settings.private_mode);
+        assert!(AppSettings::load_from_path(path).private_mode);
+    });
+}
+
+#[test]
 fn behavior_toggles_still_update_and_persist_immediately() {
     with_temporary_config(|path| {
         let mut app = AppModel::default();
@@ -181,5 +228,24 @@ fn behavior_toggles_still_update_and_persist_immediately() {
         assert!(app.settings.close_popup_on_action);
         let persisted = std::fs::read_to_string(path).unwrap();
         assert!(persisted.contains("paste_on_action = false"));
+    });
+}
+
+#[test]
+fn persist_history_toggle_and_apply_save_immediately_and_schedule_a_save() {
+    with_temporary_config(|path| {
+        let mut app = AppModel::default();
+        assert!(app.settings.persist_history);
+
+        dispatch(&mut app, Message::SettingsPersistHistoryToggled(false));
+        assert!(!app.settings.persist_history);
+        assert!(!AppSettings::load_from_path(path).persist_history);
+        // Unpinned entries are left out of the saved history from now on.
+        assert_eq!(app.history_save_in_flight, Some(1));
+
+        dispatch(&mut app, Message::ToggleSettingsPanel);
+        dispatch(&mut app, Message::ApplySettings);
+        assert!(!app.settings.persist_history);
+        assert_eq!(app.history_revision, 2);
     });
 }

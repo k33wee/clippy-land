@@ -1,17 +1,32 @@
 //! Row action buttons: pin, preview, and delete.
 
 use super::super::super::style::{
-    ControlTone, control_button_class, control_svg_style, highlight_history_target,
+    ControlTone, control_button_class, control_svg_style, dimmed_svg_style,
+    highlight_history_target,
 };
 use super::super::{RowContent, RowRenderState};
 use crate::app::model::FocusPart;
 use crate::app::{Message, icons};
 use crate::fl;
-use cosmic::iced::Length;
+use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget;
 
-/// Pin, preview, and delete buttons of a row.
+/// Space between two row action buttons.
+const ACTION_GAP: f32 = 2.0;
+/// Edge of a row action button: a 14 px glyph in a 22 px target.
+const ACTION_SIZE: f32 = 22.0;
+/// Padding around a row action glyph.
+const ACTION_PADDING: f32 = 4.0;
+/// Size of a row action glyph.
+const ACTION_ICON_SIZE: u16 = 14;
+/// Width of the rail: a button plus the gap that keeps it off the card's edge.
+const ACTION_RAIL_WIDTH: f32 = 36.0;
+
+/// Row actions in a rail beside the entry. With a preview they read pin,
+/// preview, delete from top to bottom, so delete is never next to pin.
+/// Without one, delete moves up and a slashed eye that cannot be activated
+/// takes the last place.
 pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
     let pin_active = state.row_keyboard_focus == Some(FocusPart::Pin)
         || state.hovered_focus == Some(FocusPart::Pin);
@@ -20,33 +35,50 @@ pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
         || state.preview_open;
     let remove_active = state.row_keyboard_focus == Some(FocusPart::Remove)
         || state.hovered_focus == Some(FocusPart::Remove);
-
-    let mut actions = widget::column::Column::new()
-        .spacing(2)
-        .align_x(cosmic::iced::Alignment::Center);
-
-    actions = actions
-        .push(pin_button(state, pin_active))
-        .push(remove_button(state, remove_active));
-    if matches!(
+    let has_preview = matches!(
         &state.content,
         RowContent::Text {
             overlay_available: true,
             ..
         } | RowContent::Image { .. }
-    ) {
+    );
+
+    let mut actions = widget::column::Column::new()
+        .spacing(ACTION_GAP)
+        .align_x(Alignment::Center)
+        .push(pin_button(state, pin_active));
+    if has_preview {
         actions = actions.push(preview_button(state, preview_active));
-    } else {
-        // Keep pin/delete targets aligned even when this item has no preview.
-        actions = actions.push(widget::space().height(26));
+    }
+    actions = actions.push(remove_button(state, remove_active));
+    if !has_preview {
+        actions = actions.push(unavailable_preview());
     }
 
     widget::container(actions)
-        .width(Length::Fixed(36.0))
+        .width(ACTION_RAIL_WIDTH)
         .height(Length::Fill)
-        .align_y(cosmic::iced::Alignment::Center)
-        .padding([8, 2])
+        .align_y(Alignment::Center)
         .into()
+}
+
+/// The preview slot of a row that has nothing to preview: an eye with a
+/// slash, dimmed, with no action.
+fn unavailable_preview() -> Element<'static, Message> {
+    widget::tooltip(
+        widget::container(
+            widget::icon(icons::preview_unavailable_icon())
+                .class(dimmed_svg_style())
+                .size(ACTION_ICON_SIZE),
+        )
+        .width(ACTION_SIZE)
+        .height(ACTION_SIZE)
+        .align_x(Alignment::Center)
+        .align_y(Alignment::Center),
+        widget::text(fl!("preview-unavailable")),
+        widget::tooltip::Position::Top,
+    )
+    .into()
 }
 
 /// Pin toggle; `active` marks the button as hovered or keyboard-focused.
@@ -63,10 +95,11 @@ fn pin_button(state: &RowRenderState, active: bool) -> Element<'static, Message>
         icons::pin_icon()
     })
     .class(control_svg_style(tone))
-    .size(16);
+    .size(ACTION_ICON_SIZE);
 
     let pin_button = widget::button::custom(pin_icon)
         .class(control_button_class(tone))
+        .padding(ACTION_PADDING)
         .on_press(Message::TogglePin(state.idx))
         .width(Length::Shrink);
 
@@ -98,9 +131,10 @@ fn remove_button(state: &RowRenderState, active: bool) -> Element<'static, Messa
     let remove_button = widget::button::custom(
         widget::icon(icons::remove_icon())
             .class(control_svg_style(tone))
-            .size(16),
+            .size(ACTION_ICON_SIZE),
     )
     .class(control_button_class(tone))
+    .padding(ACTION_PADDING)
     .on_press(Message::RemoveHistory(state.idx))
     .width(Length::Shrink);
 
@@ -128,9 +162,10 @@ fn preview_button(state: &RowRenderState, active: bool) -> Element<'static, Mess
     let preview_button = widget::button::custom(
         widget::icon(icons::preview_icon())
             .class(control_svg_style(tone))
-            .size(16),
+            .size(ACTION_ICON_SIZE),
     )
     .class(control_button_class(tone))
+    .padding(ACTION_PADDING)
     .on_press(Message::OpenPreview(state.idx))
     .width(Length::Shrink);
 

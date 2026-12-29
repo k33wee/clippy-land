@@ -3,9 +3,9 @@
 use super::shared::{prune_thumbnail_handles, row_has_preview};
 use crate::app::model::FocusPart;
 use crate::app::view::filtered_indices;
-use crate::app::{AppModel, Message, pinned_history};
+use crate::app::{AppModel, Message};
 
-use super::super::{history, scroll};
+use super::super::{history, persistence, scroll};
 use cosmic::prelude::*;
 
 /// Handles pointer and keyboard navigation of the history; returns `None`
@@ -102,61 +102,11 @@ pub(super) fn handle(
             app.at_scroll_bottom = false;
             Some(scroll::scroll_selection_into_view(app, new_idx))
         }
-        Message::MoveFocusLeft => {
-            if let Some((idx, part)) = app.keyboard_focus {
-                if Some(idx) != app.hovered_index {
-                    if let Some(h) = app.hovered_index {
-                        app.keyboard_focus = Some((h, FocusPart::Entry));
-                    }
-                } else {
-                    let has_preview = row_has_preview(app, idx);
-                    let new_part = match part {
-                        FocusPart::Entry => FocusPart::Remove,
-                        FocusPart::Preview => FocusPart::Entry,
-                        FocusPart::Pin => {
-                            if has_preview {
-                                FocusPart::Preview
-                            } else {
-                                FocusPart::Entry
-                            }
-                        }
-                        FocusPart::Remove => FocusPart::Pin,
-                    };
-                    app.keyboard_focus = Some((idx, new_part));
-                }
-            } else if let Some(h) = app.hovered_index {
-                app.keyboard_focus = Some((h, FocusPart::Entry));
-            }
-            Some(Task::none())
-        }
-        Message::MoveFocusRight => {
-            if let Some((idx, part)) = app.keyboard_focus {
-                if Some(idx) != app.hovered_index {
-                    if let Some(h) = app.hovered_index {
-                        app.keyboard_focus = Some((h, FocusPart::Entry));
-                    }
-                } else {
-                    let has_preview = row_has_preview(app, idx);
-                    let new_part = match part {
-                        FocusPart::Entry => {
-                            if has_preview {
-                                FocusPart::Preview
-                            } else {
-                                FocusPart::Pin
-                            }
-                        }
-                        FocusPart::Preview => FocusPart::Pin,
-                        FocusPart::Pin => FocusPart::Remove,
-                        FocusPart::Remove => FocusPart::Entry,
-                    };
-                    app.keyboard_focus = Some((idx, new_part));
-                }
-            } else if let Some(h) = app.hovered_index {
-                app.keyboard_focus = Some((h, FocusPart::Entry));
-            }
-            Some(Task::none())
-        }
+        Message::MoveFocusLeft => Some(move_focus(app, false)),
+        Message::MoveFocusRight => Some(move_focus(app, true)),
         Message::ActivateSelection => {
+            // Started by the pin and remove actions below; a dropped task never runs.
+            let mut save = Task::none();
             if let Some((idx, part)) = app.keyboard_focus {
                 match part {
                     FocusPart::Entry => {
@@ -169,24 +119,22 @@ pub(super) fn handle(
                     }
                     FocusPart::Pin => {
                         if history::toggle_pin(&mut app.history, idx, &app.settings) {
-                            pinned_history::save(&app.history);
+                            save = persistence::history_changed(app);
                         }
                         app.recompute_filtered_indices();
                     }
                     FocusPart::Remove => {
-                        let removed_pinned =
-                            app.history.remove(idx).is_some_and(|item| item.pinned);
+                        if app.history.remove(idx).is_some() {
+                            save = persistence::history_changed(app);
+                        }
                         prune_thumbnail_handles(app);
                         app.recompute_filtered_indices();
-                        if removed_pinned {
-                            pinned_history::save(&app.history);
-                        }
                     }
                 }
             } else if let Some(idx) = app.hovered_index {
                 return Some(activate_entry(app, idx));
             }
-            Some(Task::none())
+            Some(save)
         }
         Message::EscapePressed => {
             if app.preview_is_open() {
@@ -213,4 +161,50 @@ fn activate_entry(app: &mut AppModel, index: usize) -> Task<cosmic::Action<Messa
     let copy_task =
         history::copy_history_item(item, paste_after_copy, app.toplevel_tracker.clone());
     super::popup::close_after_action(app, copy_task, paste_after_copy)
+}
+
+/// Moves the keyboard focus between the entry and its actions. Right follows
+/// the buttons as they are drawn, pin, preview, delete; left goes back.
+fn move_focus(app: &mut AppModel, forward: bool) -> Task<cosmic::Action<Message>> {
+    let Some((idx, part)) = app.keyboard_focus else {
+        if let Some(hovered) = app.hovered_index {
+            app.keyboard_focus = Some((hovered, FocusPart::Entry));
+        }
+        return Task::none();
+    };
+    if Some(idx) != app.hovered_index {
+        if let Some(hovered) = app.hovered_index {
+            app.keyboard_focus = Some((hovered, FocusPart::Entry));
+        }
+        return Task::none();
+    }
+
+    let has_preview = row_has_preview(app, idx);
+    app.keyboard_focus = Some((idx, adjacent_focus_part(part, has_preview, forward)));
+    Task::none()
+}
+
+/// The part next to `part` when leaving the entry towards the actions
+/// (`forward`) or coming back from them, skipping a preview the row lacks.
+#[must_use]
+pub(in crate::app::handlers) fn adjacent_focus_part(
+    part: FocusPart,
+    has_preview: bool,
+    forward: bool,
+) -> FocusPart {
+    let mut order = vec![FocusPart::Entry, FocusPart::Pin];
+    if has_preview {
+        order.push(FocusPart::Preview);
+    }
+    order.push(FocusPart::Remove);
+
+    let position = order
+        .iter()
+        .position(|candidate| *candidate == part)
+        .unwrap_or(0);
+    if forward {
+        order[(position + 1) % order.len()]
+    } else {
+        order[(position + order.len() - 1) % order.len()]
+    }
 }

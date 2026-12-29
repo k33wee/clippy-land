@@ -23,6 +23,12 @@ pub(super) fn settings_panel(app: &AppModel) -> Element<'_, Message> {
             &app.settings_draft.max_pinned,
             Message::SettingsMaxPinnedChanged,
             fl!("settings-pin-help"),
+        ))
+        .add(toggle_row(
+            fl!("settings-persist-history"),
+            app.settings.persist_history,
+            Message::SettingsPersistHistoryToggled,
+            fl!("settings-persist-history-help"),
         ));
 
     let images = widget::settings::section()
@@ -50,6 +56,12 @@ pub(super) fn settings_panel(app: &AppModel) -> Element<'_, Message> {
 
     let behavior = widget::settings::section()
         .title(fl!("settings-behavior"))
+        .add(toggle_row(
+            fl!("private-mode"),
+            app.settings.private_mode,
+            Message::SettingsPrivateModeToggled,
+            fl!("private-mode-help"),
+        ))
         .add(toggle_row(
             fl!("settings-auto-paste"),
             app.settings.paste_on_action,

@@ -48,15 +48,20 @@
       </li>
       <li xml:lang="pl">W ustawieniach wyskakującego okna można dostosować limity: maksymalnych liczby pozycji w historii, przypiętych pozycji, bitów obrazów i ich wymiarów</li>
       <li>
-        Smooth row behavior for text and image entries: text rows stay collapsed in-list
-        and expose a lens button for a large full-text preview overlay inside the popup;
-        image previews keep a fixed size and centered row actions for stable targeting.
+        One compact card per entry, text or image, with pin, preview, and delete in a rail on the right in that order;
+        rows with nothing to preview end with a dimmed eye instead, and no row changes height on hover.
       </li>
       <li xml:lang="pl">Inteligentnie dostosowuje się do wielkości apletu tekst i obrazy. Tekst po naciśnięciu ikony lupy pokazuje się w całości, a obrazy zawsze są dostępne w podobnym miejscu.</li>
       <li>
-        Move between entries with keyboard (up/down or k/j to navigate rows; left/right or h/l to move between row actions: copy, preview (when available), pin, delete)
+        Move between entries with keyboard (up/down or k/j to navigate rows; left/right or h/l to move between the entry and its row actions: copy, pin, preview (when available), delete)
       </li>
-      <li xml:lang="pl">Poruszaj się pomiędzy pozycjami przy pomocy klawiatury (góra/dół lub k/j pomiędzy wierszami, lewy/prawy lub h/l między akcjami: kopiuj, podgląd, przypnij, usuń)</li>
+      <li xml:lang="pl">Poruszaj się pomiędzy pozycjami przy pomocy klawiatury (góra/dół lub k/j pomiędzy wierszami, lewy/prawy lub h/l między wpisem i jego akcjami: kopiuj, przypnij, podgląd, usuń)</li>
+      <li>
+        Private mode stops the history from recording while it is on, and the setting is remembered across restarts.
+      </li>
+      <li>
+        The whole history is saved between sessions; pinned entries always, the others while "Keep history between restarts" is on.
+      </li>
       <li>
         Keyboard activation and escape behavior: press Enter on the focused action
         (including text preview lens), Q to close the text preview overlay, and Esc to close the popup.
@@ -125,6 +130,19 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.1.0" date="2026-12-29">
+      <url type="details">https://github.com/k33wee/clippy-land/releases/tag/v2.1.0</url>
+      <description>
+        <p>Private mode, compact rows, and a history that is saved between sessions.</p>
+        <ul>
+          <li>Private mode: a padlock switch in the popup and a setting stop the history from recording, so sensitive clips are never stored. The switch is remembered across restarts.</li>
+          <li>The whole history is now saved and restored on the next start, not only pinned entries; "Keep history between restarts" turns that off. Saving runs in the background without timers, and files are readable by the owner only.</li>
+          <li>Compact layout: search and Clear on one row, one card per entry in a fixed 76 px row so about six entries fit, and pin, preview, and delete in a rail on the right. Rows with nothing to preview end with a dimmed eye.</li>
+          <li>Keyboard selection scrolls the chosen row fully into view whatever its height.</li>
+          <li>Refreshed screenshots, and one workflow each for build, release, lint, tests, and commit messages.</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-11-09">
       <url type="details">https://github.com/k33wee/clippy-land/releases/tag/v2.0.0</url>
       <description>

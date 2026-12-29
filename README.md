@@ -19,7 +19,9 @@ You might need to log out and back in to see the applet in the list of available
 
 Click the panel icon to open history. Select an entry to copy it and, by default,
 paste it into the active app. Use the pin to keep an entry, the eye to preview it,
-and the top-right gear to open Settings. You can also [set up a keyboard shortcut](#keyboard-shortcut).
+and the top-right gear to open Settings. The padlock next to the gear switches
+**Private mode**: while it is on, new clips are not added to the history.
+You can also [set up a keyboard shortcut](#keyboard-shortcut).
 
 ## Guides
 
@@ -31,22 +33,27 @@ and the top-right gear to open Settings. You can also [set up a keyboard shortcu
 - Keep a history of recent clipboard entries (text + images), with configurable limits
 - Copy an entry with a single click or Enter, optionally paste it into the previously focused app, and auto-close the popup
 - Remove individual entries from the history
-- About and Settings sit above a full-width search field; a small, right-aligned **Clear** action below search removes only unpinned entries
-- Pin important entries to the top of the history; pinned entries persist across app restarts (configurable pin limit)
+- About and Settings sit on top, above a search field that shares its row with a small **Clear** action removing only unpinned entries
+- Pin important entries to the top of the history (configurable pin limit); pinned entries always survive app restarts and reboots, and the rest of the history does too while **Keep history between restarts** is on
+- **Private mode** pauses the history: switch it with the padlock in the popup header or in Settings, and nothing new is recorded until it is switched off. Existing entries stay available, the panel icon turns into a padlock, and the switch is remembered across restarts
 - In-popup **Settings** panel to adjust limits and apply them immediately:
   - max history entries
   - max pinned entries
+  - whether to save the whole history between restarts, or only pinned entries
   - whether to record new images (text-only history when disabled)
+  - whether to record new clips (private mode)
   - max image byte size
   - max image dimensions
   - paste into the active app after selection
   - close the popup after selection
-- A unified history list with subtle separators and consistent text/image rows:
-  - text entries show a bounded, four-line excerpt; URL styling remains copy-on-selection, and the eye button opens the existing full-text preview
-  - larger contain-fit thumbnails and right-side row actions keep fixed geometry; original dimensions appear in an image badge on hover or keyboard focus, with format and file size in its tooltip
+- One card per entry, with a little space between entries and a wider gap after the pinned ones:
+  - every row has the same compact height, text or image, so about six entries fit in the list; a text row shows two lines of its excerpt and never changes height on hover or keyboard focus
+  - URL styling remains copy-on-selection, and the eye button opens the full-text preview
+  - each row keeps pin, preview, and delete in a rail on the right, top to bottom in that order so delete is never next to pin; on rows with nothing to preview, delete moves up and a dimmed, slashed eye that cannot be activated takes the last place
+  - image rows are as tall as text rows, with contain-fit thumbnails; original dimensions appear in an image badge on hover or keyboard focus, with format and file size in its tooltip
   - image rows have an eye button for a larger, contain-fit preview, decoded on demand with bounded memory
   - empty history and unmatched searches show a centered status and a helpful hint
-- Move between entries with keyboard ( **up/down** or **k/j** to navigate rows; **left/right** or **h/l** to move between row actions: copy, preview (when available), pin, delete)
+- Move between entries with keyboard ( **up/down** or **k/j** to navigate rows; **left/right** or **h/l** to move between the entry and its row actions: copy, pin, preview (when available), delete)
 - Keyboard activation and escape behavior:
   - press **Enter** on an entry to copy it and, by default, paste it into the previously focused app
   - press **Enter** on the focused row action (including the preview eye button) to activate that action
@@ -62,7 +69,7 @@ and the top-right gear to open Settings. You can also [set up a keyboard shortcu
 <summary>More screenshots</summary>
 
 Screenshots use Clippy and feature descriptions as sample clipboard entries.
-Colors follow your COSMIC theme. These captures use the local cosmic-panel blur fix currently being tested.
+Colors follow your COSMIC theme. They are captured at the popup's own 360 px width with the compact rows, over a plain desktop. These captures use the local cosmic-panel blur fix currently being tested.
 
 | Settings | Image preview |
 | --- | --- |
@@ -128,7 +135,9 @@ Settings are validated before apply/save. Current allowed ranges are:
 
 - `max_history`: `30..=5000`
 - `max_pinned`: `0..=500` and must be `<= max_history`
+- `persist_history`: save the whole history and restore it on the next start; off, only pinned entries are saved
 - `capture_images`: record new images (including local image files offered by the clipboard); disabling it skips image transfers/decoding and keeps existing history and pins. File URIs offered as text can still appear as text.
+- `private_mode`: record nothing; new clips are dropped until private mode is switched off, while existing history and pins are kept
 - `max_image_bytes`: `262144..=67108864`
 - `max_image_dimension_px`: `512..=16384`
 - `paste_on_action`: paste an activated entry with Ctrl+V, or Ctrl+Shift+V in recognized terminals
@@ -137,6 +146,8 @@ Settings are validated before apply/save. Current allowed ranges are:
 By default, Clippy Land starts with:
 
 - `capture_images = true`
+- `private_mode = false`
+- `persist_history = true`
 - `paste_on_action = true`
 - `close_popup_on_action = true`
 - `max_history = 200`
@@ -150,7 +161,7 @@ Auto-paste uses Ctrl+V for normal apps and Ctrl+Shift+V for recognized terminals
 
 Auto-paste requires the compositor to expose the `zwp_virtual_keyboard_v1` Wayland protocol. If virtual-keyboard access is unavailable, Clippy Land still copies the entry and closes the popup, but does not inject a paste shortcut. COSMIC restricts this protocol on ordinary sandbox connections, but permits the privileged connection granted to panel applets. The grant is applet-level access, not a per-protocol permission dialog; no additional broad filesystem permission is needed. Without it, Flatpak installations retain the copy-only fallback.
 
-Pinned clipboard entries are stored separately as app state so they survive app restarts and reboots. Only pinned entries are persisted; unpinned clipboard history remains runtime-only. Text pins are saved in a small TOML manifest, while pinned images store metadata in the manifest and image/thumbnail blobs beside it. By default, pinned history is stored at `$XDG_STATE_HOME/clippy-land/pinned-history.toml` or `~/.local/state/clippy-land/pinned-history.toml`, and can be overridden with `CLIPPY_LAND_PINNED_HISTORY`.
+The history is stored as app state so it survives app restarts and reboots: pinned entries always, and the other entries while `persist_history` is on. Text entries are saved in a small TOML manifest, while images store metadata in the manifest and their bytes and thumbnails as blobs beside it, named by content so each is written once. The manifest is rewritten in the background after a change, at most one write at a time and never on a timer, so an idle applet does no work for it; the file and its blobs are readable by the owner only. Clips copied while private mode is on are never saved. By default, the history is stored at `$XDG_STATE_HOME/clippy-land/history.toml` or `~/.local/state/clippy-land/history.toml`; `CLIPPY_LAND_HISTORY` overrides the path, and `CLIPPY_LAND_PINNED_HISTORY` (the name from versions that saved pins only) still works. A `pinned-history.toml` left by an older version is read once and replaced by the first save.
 
 The **Clear History** action removes only unpinned entries. To remove a pinned entry, unpin it or delete that entry directly.
 

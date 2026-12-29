@@ -5,12 +5,12 @@ use super::shared::{
     schedule_missing_thumbnails, schedule_missing_thumbnails_after_clipboard_change,
 };
 use crate::app::model::HistoryItem;
-use crate::app::{AppModel, Message, pinned_history};
+use crate::app::{AppModel, Message};
 use crate::services::clipboard::ClipboardEntry;
 use cosmic::iced::widget::image::Handle as ImageHandle;
 use cosmic::prelude::*;
 
-use super::super::history;
+use super::super::{history, persistence};
 
 /// Handles clipboard, thumbnail, and history-editing messages; returns
 /// `None` when `message` belongs to another handler.
@@ -20,6 +20,13 @@ pub(super) fn handle(
 ) -> Option<Task<cosmic::Action<Message>>> {
     match message {
         Message::ClipboardChanged(entry) => {
+            // Checked when the entry arrives rather than when its transfer
+            // started, so a copy that was still being read when private mode
+            // was switched on is left out as well.
+            if app.settings.private_mode {
+                return Some(Task::none());
+            }
+
             // A transfer started before the switch changed may still complete.
             if !app.settings.capture_images && matches!(entry, ClipboardEntry::Image { .. }) {
                 return Some(Task::none());
@@ -53,14 +60,12 @@ pub(super) fn handle(
             prune_thumbnail_handles(app);
             app.close_preview();
             app.recompute_filtered_indices();
-            if pinned {
-                pinned_history::save(&app.history);
-            }
+            let save = persistence::history_changed(app);
 
             if app.popup.is_some() {
-                Some(schedule_missing_thumbnails_after_clipboard_change(app))
+                Some(schedule_missing_thumbnails_after_clipboard_change(app).chain(save))
             } else {
-                Some(Task::none())
+                Some(save)
             }
         }
         Message::ThumbnailReady {
@@ -92,10 +97,12 @@ pub(super) fn handle(
                 key,
                 ImageHandle::from_rgba(thumbnail.width, thumbnail.height, thumbnail.rgba),
             );
+            // The thumbnail is saved beside its image, for the next start.
+            let save = persistence::history_changed(app);
             Some(if app.popup.is_some() {
-                schedule_missing_thumbnails(app)
+                schedule_missing_thumbnails(app).chain(save)
             } else {
-                Task::none()
+                save
             })
         }
         Message::ThumbnailDecodeReady {
@@ -147,12 +154,14 @@ pub(super) fn handle(
             Some(schedule_missing_thumbnails(app))
         }
         Message::TogglePin(index) => {
-            if history::toggle_pin(&mut app.history, index, &app.settings) {
-                pinned_history::save(&app.history);
-            }
+            let task = if history::toggle_pin(&mut app.history, index, &app.settings) {
+                persistence::history_changed(app)
+            } else {
+                Task::none()
+            };
             app.close_preview();
             app.recompute_filtered_indices();
-            Some(Task::none())
+            Some(task)
         }
         Message::CopyFromHistory(index) => {
             if app.popup.is_none() {
@@ -176,22 +185,27 @@ pub(super) fn handle(
             Some(Task::none())
         }
         Message::RemoveHistory(index) => {
-            let removed_pinned = app.history.remove(index).is_some_and(|item| item.pinned);
+            let removed = app.history.remove(index).is_some();
             prune_thumbnail_handles(app);
             app.close_preview();
             app.recompute_filtered_indices();
-            if removed_pinned {
-                pinned_history::save(&app.history);
-            }
-            Some(Task::none())
+            Some(if removed {
+                persistence::history_changed(app)
+            } else {
+                Task::none()
+            })
         }
         Message::ClearHistory => {
+            let before = app.history.len();
             app.history.retain(|item| item.pinned);
             prune_thumbnail_handles(app);
             app.close_preview();
             app.recompute_filtered_indices();
-            pinned_history::save(&app.history);
-            Some(Task::none())
+            Some(if app.history.len() != before {
+                persistence::history_changed(app)
+            } else {
+                Task::none()
+            })
         }
         Message::SearchChanged(query) => {
             app.search_query = query;

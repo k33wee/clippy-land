@@ -1,0 +1,35 @@
+name: Test
+
+# Unit and integration tests. The end-to-end scenario needs a live COSMIC
+# session and stays opt-in locally (`just e2e`); the Wayland round-trip
+# tests are opt-in as well (`just test-wayland`).
+on:
+  push:
+    branches:
+      - main
+      - test
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            jq cmake \
+            libexpat1-dev libfontconfig-dev libfreetype-dev \
+            libxkbcommon-dev pkgconf
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run tests
+        run: cargo test --locked

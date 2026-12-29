@@ -43,6 +43,12 @@ fn skip(reason: &str) {
     eprintln!("skipped: {reason} (set {RUN_ENV}=1 inside a Wayland session to run)");
 }
 
+/// Bus name of the applet the test starts; tied to the test process.
+fn bus_name() -> String {
+    // D-Bus name elements may not start with a digit, hence the `P` prefix.
+    format!("io.github.k33wee.ClippyLand.E2e.P{:x}", std::process::id())
+}
+
 /// An applet instance with its own bus name, config, and state directory.
 struct Applet {
     child: Child,
@@ -52,28 +58,68 @@ struct Applet {
 }
 
 impl Applet {
+    /// A new applet with files of its own.
     fn start() -> Self {
-        let directory = std::env::temp_dir().join(format!(
-            "clippy-land-e2e-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .expect("clock should be after unix epoch")
-                .as_nanos()
-        ));
-        std::fs::create_dir_all(&directory).expect("e2e directory should be creatable");
+        Self::start_in(None)
+    }
+
+    /// Starts the applet where `previous` left off, like the next session
+    /// does: the same config and saved history, a new process.
+    fn restart(previous: Self) -> Self {
+        let directory = previous.directory.clone();
+        drop(previous);
+
+        let connection = Connection::session().expect("session bus should be reachable");
+        let dbus = zbus::blocking::fdo::DBusProxy::new(&connection).expect("fdo proxy should bind");
+        let bus_name = bus_name();
+        let started = Instant::now();
+        while dbus
+            .name_has_owner(
+                zbus::names::BusName::try_from(bus_name.as_str()).expect("valid bus name"),
+            )
+            .unwrap_or(true)
+        {
+            assert!(
+                started.elapsed() < STARTUP_TIMEOUT,
+                "the stopped applet still owns {bus_name}"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+
+        Self::start_in(Some(directory))
+    }
+
+    fn start_in(previous: Option<PathBuf>) -> Self {
+        let directory = previous.unwrap_or_else(|| {
+            let directory = std::env::temp_dir().join(format!(
+                "clippy-land-e2e-{}-{}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .expect("clock should be after unix epoch")
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(&directory).expect("e2e directory should be creatable");
+            directory
+        });
         let config = directory.join("config.toml");
-        std::fs::write(
-            &config,
-            "paste_on_action = false\nclose_popup_on_action = false\nmax_history = 30\nmax_pinned = 5\n",
-        )
-        .expect("e2e config should be writable");
-        let log_path = directory.join("applet.log");
+        if !config.exists() {
+            std::fs::write(
+                &config,
+                "paste_on_action = false\nclose_popup_on_action = false\nmax_history = 30\nmax_pinned = 5\n",
+            )
+            .expect("e2e config should be writable");
+        }
+        let log_path = directory.join(format!(
+            "applet-{}.log",
+            std::fs::read_dir(&directory)
+                .map(|entries| entries.count())
+                .unwrap_or(0)
+        ));
         let log = std::fs::File::create(&log_path).expect("applet log should be creatable");
         let log_for_errors = log.try_clone().expect("applet log should be clonable");
 
-        // D-Bus name elements may not start with a digit, hence the `P` prefix.
-        let bus_name = format!("io.github.k33wee.ClippyLand.E2e.P{:x}", std::process::id());
+        let bus_name = bus_name();
         let child = Command::new(BIN)
             .arg("--no-standalone")
             .env("CLIPPY_LAND_BUS_NAME", &bus_name)
@@ -97,8 +143,13 @@ impl Applet {
 
         let connection = Connection::session().expect("session bus should be reachable");
         let mut applet = Self {
-            toggle: proxy(&connection, &bus_name, TOGGLE_PATH, TOGGLE_INTERFACE),
-            debug: proxy(&connection, &bus_name, DEBUG_PATH, DEBUG_INTERFACE),
+            toggle: proxy(
+                &connection,
+                bus_name.as_str(),
+                TOGGLE_PATH,
+                TOGGLE_INTERFACE,
+            ),
+            debug: proxy(&connection, bus_name.as_str(), DEBUG_PATH, DEBUG_INTERFACE),
             child,
             directory,
         };
@@ -169,8 +220,22 @@ impl Applet {
             .expect("debug search should be delivered");
     }
 
+    /// What the applet instances wrote to stderr, oldest first.
     fn log(&self) -> String {
-        read_log(&self.directory.join("applet.log"))
+        let mut logs: Vec<_> = std::fs::read_dir(&self.directory)
+            .map(|entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .map(|entry| (entry.file_name(), read_log(&entry.path())))
+                    .filter(|(name, _)| name.to_string_lossy().starts_with("applet-"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        logs.sort_by(|a, b| a.0.cmp(&b.0));
+        logs.into_iter()
+            .map(|(_, log)| log)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 
@@ -375,16 +440,97 @@ fn clipboard_flows_via_toggle_popup() {
     // Restored on exit, even when a scenario panics.
     let _clipboard = ClipboardBackup::take();
     let applet = Applet::start();
-    eprintln!(
-        "applet log: {}",
-        applet.directory.join("applet.log").display()
-    );
+    eprintln!("applet logs: {}", applet.directory.display());
 
     text_history_recopy_via_toggle_popup(&applet);
     image_history_recopy_via_toggle_popup(&applet);
     search_filters_the_history_before_activation(&applet);
+    private_mode_pauses_recording_until_switched_off(&applet);
+    let applet = history_is_saved_and_restored_on_restart(applet);
 
     std::fs::remove_dir_all(&applet.directory).ok();
+}
+
+/// Waits until the history on disk lists `text` and an image blob exists.
+fn wait_for_saved_history(applet: &Applet, text: &str) -> PathBuf {
+    let manifest = applet.directory.join("pinned-history.toml");
+    wait_for(applet, "the history to be saved", || {
+        std::fs::read_to_string(&manifest).is_ok_and(|raw| raw.contains(text))
+            && std::fs::read_dir(applet.directory.join("pinned-history.blobs"))
+                .is_ok_and(|mut blobs| blobs.next().is_some())
+    });
+    manifest
+}
+
+fn history_is_saved_and_restored_on_restart(applet: Applet) -> Applet {
+    eprintln!("scenario: history is saved and restored on restart");
+    let first = &applet;
+    copy_text_and_wait(first, "e2e-kept-across-restart");
+    copy_png_and_wait(first, RED_PNG);
+    let manifest = wait_for_saved_history(first, "e2e-kept-across-restart");
+
+    let raw = std::fs::read_to_string(&manifest).expect("saved history should be readable");
+    assert!(raw.contains("schema_version = 2"), "{raw}");
+    assert!(
+        raw.contains("e2e-after-private"),
+        "earlier clips are saved too:\n{raw}"
+    );
+    assert!(!raw.contains("e2e-private-secret"), "{raw}");
+
+    let applet = Applet::restart(applet);
+    wait_for(&applet, "the saved history to be restored", || {
+        applet
+            .history()
+            .lines()
+            .any(|line| line.starts_with("image 0 image/png "))
+            && applet.history().contains("text 0 e2e-kept-across-restart")
+    });
+    assert!(!applet.history().contains("e2e-private-secret"));
+
+    applet
+}
+
+/// Time a clip gets to show up in the history before its absence counts.
+const RECORDING_GRACE: Duration = Duration::from_millis(800);
+
+fn private_mode_pauses_recording_until_switched_off(applet: &Applet) {
+    eprintln!("scenario: private mode pauses recording until switched off");
+    copy_text_and_wait(applet, "e2e-before-private");
+
+    applet.toggle();
+    wait_for_popup_open(applet);
+    applet.key("private");
+    wait_for(applet, "private mode to be reported", || {
+        applet.history().contains("private on")
+    });
+
+    copy_text("e2e-private-secret");
+    std::thread::sleep(RECORDING_GRACE);
+    assert!(
+        !applet.history().contains("e2e-private-secret"),
+        "a clip copied in private mode must not be recorded:\n{}",
+        applet.history()
+    );
+    assert!(
+        applet.history().contains("e2e-before-private"),
+        "private mode keeps the existing history:\n{}",
+        applet.history()
+    );
+
+    // The secret is still the current selection: leaving private mode must
+    // not record it; only the next copy is.
+    applet.key("private");
+    wait_for(applet, "private mode to be reported off", || {
+        applet.history().contains("private off")
+    });
+    assert!(!applet.history().contains("e2e-private-secret"));
+    copy_text_and_wait(applet, "e2e-after-private");
+    assert!(!applet.history().contains("e2e-private-secret"));
+
+    applet.key("escape");
+    wait_for(applet, "popup to close", || {
+        applet.history().contains("popup closed")
+    });
 }
 
 fn text_history_recopy_via_toggle_popup(applet: &Applet) {

@@ -18,6 +18,11 @@ pub struct AppSettings {
     pub schema_version: u8,
     /// Record newly copied images, including images copied as local files.
     pub capture_images: bool,
+    /// Private mode: record nothing until it is switched off again. Persisted
+    /// so that a restart cannot silently resume recording.
+    pub private_mode: bool,
+    /// Save the whole history between sessions; off, only pinned entries are.
+    pub persist_history: bool,
     /// Paste the selected clipboard entry into the previously focused app.
     /// Paste the selected clipboard entry into the previously focused app.
     pub paste_on_action: bool,
@@ -38,6 +43,8 @@ impl Default for AppSettings {
         Self {
             schema_version: 1,
             capture_images: true,
+            private_mode: false,
+            persist_history: true,
             paste_on_action: true,
             close_popup_on_action: true,
             max_history: 200,
@@ -177,6 +184,8 @@ mod tests {
 
         assert_eq!(settings.schema_version, 1);
         assert!(settings.capture_images);
+        assert!(!settings.private_mode);
+        assert!(settings.persist_history);
         assert!(settings.paste_on_action);
         assert!(settings.close_popup_on_action);
         assert!(settings.max_history >= AppSettings::MIN_HISTORY);
@@ -193,6 +202,8 @@ mod tests {
         let raw = AppSettings {
             schema_version: 9,
             capture_images: false,
+            private_mode: true,
+            persist_history: false,
             paste_on_action: false,
             close_popup_on_action: false,
             max_history: 1,
@@ -205,6 +216,8 @@ mod tests {
 
         assert_eq!(normalized.schema_version, 1);
         assert!(!normalized.capture_images);
+        assert!(normalized.private_mode);
+        assert!(!normalized.persist_history);
         assert!(!normalized.paste_on_action);
         assert!(!normalized.close_popup_on_action);
         assert_eq!(normalized.max_history, AppSettings::MIN_HISTORY);
@@ -236,6 +249,47 @@ mod tests {
     }
 
     #[test]
+    fn older_config_without_private_mode_loads_as_off() {
+        let settings: AppSettings = toml::from_str("max_history = 300").unwrap();
+        assert!(!settings.private_mode);
+    }
+
+    #[test]
+    fn private_mode_key_does_not_break_older_versions() {
+        use serde::Deserialize;
+
+        // What a release without private mode deserializes: it must be able to
+        // read a config written by this version.
+        #[derive(Deserialize)]
+        #[serde(default)]
+        struct OlderSettings {
+            capture_images: bool,
+            paste_on_action: bool,
+            max_history: usize,
+        }
+        impl Default for OlderSettings {
+            fn default() -> Self {
+                Self {
+                    capture_images: true,
+                    paste_on_action: true,
+                    max_history: 200,
+                }
+            }
+        }
+
+        let written = toml::to_string_pretty(&AppSettings {
+            private_mode: true,
+            ..AppSettings::default()
+        })
+        .unwrap();
+        assert!(written.contains("private_mode = true"));
+
+        let older: OlderSettings = toml::from_str(&written).unwrap();
+        assert!(older.capture_images);
+        assert_eq!(older.max_history, 200);
+    }
+
+    #[test]
     fn save_and_load_round_trip_path() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -246,6 +300,8 @@ mod tests {
         let settings = AppSettings {
             schema_version: 1,
             capture_images: false,
+            private_mode: true,
+            persist_history: false,
             paste_on_action: false,
             close_popup_on_action: true,
             max_history: 333,
