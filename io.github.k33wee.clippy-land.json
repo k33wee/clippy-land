@@ -42,8 +42,8 @@
         {
           "type": "git",
           "url": "https://github.com/k33wee/clippy-land.git",
-          "tag": "v2.0.0",
-          "commit": "09bc601f81ae512a6700e7fa74fb421190dcdc2b"
+          "tag": "v2.1.0",
+          "commit": "b5a758cf8f60087674e7c9f111e404747f3ddb1b"
         },
         "cargo-sources.json"
       ]
