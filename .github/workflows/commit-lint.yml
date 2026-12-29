@@ -1,0 +1,61 @@
+name: Commit lint
+
+# Checks commit messages against the Conventional Commits format, for the
+# commits a push or pull request adds. Not run on main: its history is made
+# of squashed pull requests whose titles ("Fix/ … (#55)") are chosen when
+# merging, and a tag only points at commits that were already checked.
+on:
+  push:
+    branches:
+      - test
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  commit-lint:
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The range to check is resolved against the full history.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install commitlint
+        run: npm install --no-save @commitlint/cli@19 @commitlint/config-conventional@19
+
+      - name: Resolve the commits to check
+        id: range
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            from="$(jq -r .pull_request.base.sha "$GITHUB_EVENT_PATH")"
+            to="$(jq -r .pull_request.head.sha "$GITHUB_EVENT_PATH")"
+          else
+            from="$GITHUB_EVENT_BEFORE"
+            to="$GITHUB_EVENT_AFTER"
+            # A new branch has no "before": start where it leaves main.
+            if [[ "$from" =~ ^0+$ ]]; then
+              from="$(git merge-base origin/main "$to")"
+            fi
+          fi
+          echo "from=$from" >> "$GITHUB_OUTPUT"
+          echo "to=$to" >> "$GITHUB_OUTPUT"
+
+      - name: Check commit messages
+        run: |
+          count="$(git rev-list --count "$FROM..$TO")"
+          if [[ "$count" == 0 ]]; then
+            echo "::notice title=No commits to check::The range $FROM..$TO is empty."
+            exit 0
+          fi
+          echo "Checking $count commit(s) in $FROM..$TO"
+          git log --format='%H %s' "$FROM..$TO"
+          npx commitlint --from "$FROM" --to "$TO" --verbose
+        env:
+          FROM: ${{ steps.range.outputs.from }}
+          TO: ${{ steps.range.outputs.to }}

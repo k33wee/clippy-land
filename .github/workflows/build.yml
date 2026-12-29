@@ -1,0 +1,131 @@
+name: Build
+
+# Builds the .deb and the Flatpak bundle, and hands both to the release
+# workflow, which is also what publishes on tags and on the test branch.
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+      - test
+  workflow_dispatch:  # allows manual runs from the Actions tab to test builds
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            jq cmake \
+            libexpat1-dev libfontconfig-dev libfreetype-dev \
+            libxkbcommon-dev pkgconf
+
+      - name: Cache cargo registry
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: deb-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: deb-${{ runner.os }}-
+
+      - name: Build .deb
+        run: bash build-deb.sh
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: deb
+          path: "release/*.deb"
+
+  build-flatpak:
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Verify Flatpak cargo sources
+        run: python3 scripts/check-cargo-sources.py
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "value=${{ github.ref_name }}" | sed 's/^value=v/value=/' >> "$GITHUB_OUTPUT"
+          else
+            echo "value=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder ostree jq
+
+      - name: Add Flatpak remotes
+        run: |
+          flatpak remote-add --user --if-not-exists flathub \
+            https://flathub.org/repo/flathub.flatpakrepo
+
+      - name: Install Flatpak SDKs
+        run: |
+          flatpak install --noninteractive --user flathub \
+            org.freedesktop.Sdk//25.08 \
+            org.freedesktop.Platform//25.08 \
+            org.freedesktop.Sdk.Extension.rust-stable//25.08
+
+      - name: Create local manifest
+        # Uses the checked-out source (not the pinned git commit) and strips
+        # com.system76.Cosmic.BaseApp which is only available on pop-os build
+        # infrastructure and cannot be installed from any public remote in CI.
+        # The Rust build is unaffected (statically linked); the resulting bundle
+        # is for pipeline validation only — the real BaseApp build is done by
+        # cosmic-flatpak's own CI after the PR is merged.
+        run: |
+          jq '
+            del(.base) | del(."base-version") |
+            .modules[0].sources = [
+              {"type": "dir", "path": "."},
+              "cargo-sources.json"
+            ]
+          ' io.github.k33wee.clippy-land.json > io.github.k33wee.clippy-land.local.json
+
+      - name: Build app
+        run: |
+          flatpak-builder \
+            --disable-rofiles-fuse \
+            --repo=repo \
+            --default-branch=testing \
+            --user \
+            release \
+            io.github.k33wee.clippy-land.local.json
+
+      - name: Create Flatpak bundle
+        run: |
+          flatpak build-bundle \
+            repo \
+            clippy-land_${{ steps.version.outputs.value }}.flatpak \
+            io.github.k33wee.clippy-land \
+            testing
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: flatpak
+          path: clippy-land_${{ steps.version.outputs.value }}.flatpak
+
+  release:
+    needs: [build-deb, build-flatpak]
+    # publish on tag pushes and on the test branch
+    if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/test'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      run_id: ${{ github.run_id }}
