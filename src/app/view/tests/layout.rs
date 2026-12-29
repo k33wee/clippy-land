@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::model::{FocusPart, PopupSurface};
-use crate::app::view::row::{HISTORY_ROW_HEIGHT, history_row};
+use crate::app::view::row::{IMAGE_ROW_HEIGHT, history_row};
 use cosmic::iced::advanced::{layout, widget::Tree};
 use cosmic::iced::{Font, Size, window::Id};
 use cosmic::prelude::*;
@@ -67,43 +67,118 @@ fn popup_app(mode: &str, surface: PopupSurface, width: u32, height: u32) -> AppM
     app
 }
 
+fn push_pinned_text(app: &mut AppModel, text: &str, pinned: bool) {
+    app.history.push_back(HistoryItem {
+        entry: ClipboardEntry::Text(text.to_string()),
+        pinned,
+    });
+}
+
+/// A point as the translation that moves a child rectangle to its parent.
+fn offset(point: cosmic::iced::Point) -> cosmic::iced::Vector {
+    cosmic::iced::Vector::new(point.x, point.y)
+}
+
+/// Height of a text row showing `lines` of its excerpt.
+fn text_row_height(lines: u32) -> f32 {
+    21.0 * lines as f32 + 16.0
+}
+
 #[test]
-fn text_and_image_rows_keep_the_same_height_on_hover_and_keyboard_focus() {
+fn text_rows_take_the_height_of_their_excerpt_and_images_keep_theirs() {
     let mut app = AppModel::default();
     push_text(&mut app, "Short text");
+    push_text(
+        &mut app,
+        "Two lines of text that do not fit on a single line at this width",
+    );
     push_text(&mut app, &"Long Unicode text 日本語 🦀 ".repeat(20));
-    push_text(&mut app, &"語".repeat(80));
+    push_text(&mut app, &"語".repeat(200));
     push_text(&mut app, "First line\nSecond line\nThird line");
     push_image(&mut app, "image/png");
-    push_image(&mut app, "image/jpeg");
+
+    for width in [240.0, 328.0, 520.0] {
+        let height = |idx: usize| {
+            layout_element(
+                history_row(RowRenderState::from_app(&app, idx, &app.history[idx])),
+                width,
+                400.0,
+            )
+            .bounds()
+            .height
+        };
+        // A short entry is a single line, whatever the width.
+        assert!((height(0) - text_row_height(1)).abs() < 1.0, "{width}");
+        // A mid-length entry uses between one and four lines.
+        assert!(
+            text_row_height(1) - 1.0 <= height(1) && height(1) <= text_row_height(4) + 1.0,
+            "{width}: {}",
+            height(1)
+        );
+        // Long excerpts stop at four lines; the preview shows the rest.
+        for idx in [2, 3] {
+            assert!(
+                (height(idx) - text_row_height(4)).abs() < 1.0,
+                "{width}: {idx}"
+            );
+        }
+        // Three short lines may share a line on a wide row, but never need more.
+        assert!(
+            text_row_height(1) - 1.0 <= height(4) && height(4) <= text_row_height(3) + 1.0,
+            "{width}: {}",
+            height(4)
+        );
+        assert!((height(5) - IMAGE_ROW_HEIGHT).abs() < 1.0, "{width}");
+    }
+}
+
+#[test]
+fn rows_keep_their_height_on_hover_keyboard_focus_and_while_previewed() {
+    let mut app = AppModel::default();
+    push_text(&mut app, "Short text");
+    push_text(&mut app, "First line\nSecond line\nThird line");
+    push_image(&mut app, "image/png");
     app.thumbnail_handles
         .insert((0, 0), ImageHandle::from_rgba(2, 2, vec![127; 16]));
     for width in [240.0, 320.0, 520.0] {
         for idx in 0..app.history.len() {
-            for (hovered, keyboard_focus) in [
-                (None, None),
-                (Some(idx), None),
-                (None, Some((idx, FocusPart::Pin))),
+            let mut heights = Vec::new();
+            for (hovered, keyboard_focus, preview_open) in [
+                (None, None, false),
+                (Some(idx), None, false),
+                (None, Some((idx, FocusPart::Pin)), false),
+                (None, Some((idx, FocusPart::Entry)), false),
+                (Some(idx), None, true),
             ] {
                 app.hovered_index = hovered;
                 app.keyboard_focus = keyboard_focus;
-                let state = RowRenderState::from_app(&app, idx, &app.history[idx]);
-                let node = layout_element(history_row(state), width, 400.0);
-                assert_eq!(node.bounds().height, HISTORY_ROW_HEIGHT);
+                app.text_overlay_index = (preview_open && idx == 1).then_some(idx);
+                app.image_preview =
+                    (preview_open && idx == 2).then(|| crate::app::model::ImagePreview {
+                        key: (0, 0),
+                        generation: 1,
+                        handle: None,
+                        failed: false,
+                    });
+                let node = layout_element(
+                    history_row(RowRenderState::from_app(&app, idx, &app.history[idx])),
+                    width,
+                    400.0,
+                );
+                heights.push(node.bounds().height);
             }
+            assert!(
+                heights
+                    .windows(2)
+                    .all(|pair| (pair[0] - pair[1]).abs() < 0.001),
+                "{width}: row {idx} changed height: {heights:?}"
+            );
         }
     }
-    app.thumbnail_handles.clear();
-    let node = layout_element(
-        history_row(RowRenderState::from_app(&app, 4, &app.history[4])),
-        320.0,
-        400.0,
-    );
-    assert_eq!(node.bounds().height, HISTORY_ROW_HEIGHT);
 }
 
 #[test]
-fn reference_layout_has_top_navigation_full_width_search_and_a_separate_clear_strip() {
+fn reference_layout_keeps_navigation_on_top_and_puts_clear_beside_the_search() {
     for (surface, width, height) in [
         (PopupSurface::LayerSurface, 360, 580),
         (PopupSurface::LayerSurface, 560, 580),
@@ -118,15 +193,11 @@ fn reference_layout_has_top_navigation_full_width_search_and_a_separate_clear_st
         let content = popup_content(&node);
         assert_eq!(
             content.children().len(),
-            4,
-            "header, search, Clear strip, list; no main footer"
+            3,
+            "header, search row with Clear, list; no separate Clear strip"
         );
         let header = &content.children()[0];
-        assert_eq!(
-            header.children().len(),
-            4,
-            "About, spacer, private mode switch, Settings"
-        );
+        assert_eq!(header.children().len(), 4);
         for index in [0, 2, 3] {
             let target = &header.children()[index];
             assert_eq!(target.bounds().size(), Size::new(32.0, 32.0));
@@ -136,23 +207,36 @@ fn reference_layout_has_top_navigation_full_width_search_and_a_separate_clear_st
             }
             assert_eq!(icon.bounds().size(), Size::new(14.0, 14.0));
         }
-        let search = content.children()[1].bounds();
-        let strip = &content.children()[2];
-        assert_eq!(strip.children().len(), 2, "spacer and Clear chip");
-        let clear = strip.children()[1].bounds();
+        // About and Settings stay on top, above the search.
+        assert!(content.children()[1].bounds().y >= header.bounds().y + header.bounds().height);
+
+        let search_row = &content.children()[1];
+        assert_eq!(search_row.children().len(), 2, "search field and Clear");
+        // Child nodes are laid out relative to their parent row.
+        let origin = offset(search_row.bounds().position());
+        let search = search_row.children()[0].bounds() + origin;
+        let clear = search_row.children()[1].bounds() + origin;
         assert!(clear.width <= 90.0);
         assert!(
-            search.width >= width as f32 - 33.0,
-            "Clear must not squeeze search"
+            search.width >= width as f32 - 33.0 - 96.0,
+            "Clear must leave the search most of the row"
         );
-        assert!(strip.bounds().y >= search.y + search.height + 7.0);
-        assert!((clear.x + clear.width - strip.bounds().width).abs() < 1.0);
-        assert!((strip.bounds().height - 28.0).abs() < 1.0);
-        let list = content.children()[3].bounds();
-        assert!(list.y >= strip.bounds().y + strip.bounds().height + 7.0);
         assert!(
-            list.height >= 400.0,
-            "the reference-sized popup must show more than three rows"
+            ((search.center_y() - clear.center_y()).abs()) < 1.0,
+            "one line"
+        );
+        let row_right = search_row.bounds().x + search_row.bounds().width;
+        assert!(
+            (clear.x + clear.width - row_right).abs() < 1.0,
+            "Clear ends {clear:?} inside the row ending at {row_right}"
+        );
+        assert!((search_row.bounds().height - search.height).abs() < 1.0);
+
+        let list = content.children()[2].bounds();
+        assert!(list.y >= search_row.bounds().y + search_row.bounds().height + 7.0);
+        assert!(
+            list.height >= 440.0,
+            "the list gets the row the Clear strip used to take"
         );
         assert!(list.y + list.height <= content.bounds().height - 23.0);
     }
@@ -194,17 +278,17 @@ fn clear_visibility_never_moves_the_search_or_list() {
             580.0,
         );
         let content = popup_content(&node);
-        assert_eq!(content.children().len(), 4);
-        let strip = &content.children()[2];
+        assert_eq!(content.children().len(), 3);
+        let search_row = &content.children()[1];
         assert_eq!(
-            strip.children().len(),
+            search_row.children().len(),
             if mode == "history" { 2 } else { 1 },
             "{mode}"
         );
         let actual = (
-            content.children()[1].bounds().y,
-            strip.bounds().y,
-            content.children()[3].bounds().y,
+            search_row.bounds().y,
+            search_row.bounds().height,
+            content.children()[2].bounds().y,
         );
         if let Some(expected) = geometry {
             assert_eq!(actual, expected, "{mode}");
@@ -212,6 +296,105 @@ fn clear_visibility_never_moves_the_search_or_list() {
             geometry = Some(actual);
         }
     }
+}
+
+#[test]
+fn entries_are_spaced_cards_with_their_actions_in_pin_preview_delete_order() {
+    let mut app = popup_app("history", PopupSurface::LayerSurface, 360, 580);
+    app.history.clear();
+    push_text(&mut app, "short");
+    push_text(
+        &mut app,
+        "First line\nsecond line, long enough to be previewed in full",
+    );
+    push_image(&mut app, "image/png");
+    app.recompute_filtered_indices();
+    let node = layout_element(
+        super::super::view_window(&app, app.popup.unwrap()),
+        360.0,
+        580.0,
+    );
+    let content = popup_content(&node);
+    let list = &content.children()[2];
+    // scrollable -> column of cards
+    let column = &list.children()[0].children()[0].children()[0];
+    let cards: Vec<_> = column.children().iter().collect();
+    assert_eq!(cards.len(), 3);
+    for pair in cards.windows(2) {
+        let gap = pair[1].bounds().y - (pair[0].bounds().y + pair[0].bounds().height);
+        assert!((gap - 4.0).abs() < 0.5, "cards are {gap} px apart");
+    }
+
+    let mut slots = None;
+    for (idx, card) in cards.iter().enumerate() {
+        let row = popup_content(card);
+        let strip_box = &row.children()[1];
+        let strip = &strip_box.children()[0];
+        assert_eq!(
+            strip.children().len(),
+            3,
+            "pin, preview or its slot, delete"
+        );
+        // Child nodes are laid out relative to their parent.
+        let origin = offset(strip_box.bounds().position()) + offset(strip.bounds().position());
+        let bounds: Vec<_> = strip
+            .children()
+            .iter()
+            .map(|slot| slot.bounds() + origin)
+            .collect();
+        let centers: Vec<(f32, f32)> = bounds
+            .iter()
+            .map(|slot| (slot.center_x(), slot.center_y()))
+            .collect();
+        for pair in centers.windows(2) {
+            assert!(pair[1].0 > pair[0].0, "left to right");
+            assert!((pair[1].1 - pair[0].1).abs() < 0.5, "one line, row {idx}");
+        }
+        // Centered in rows of different heights, but always at the same x.
+        let columns: Vec<f32> = bounds.iter().map(|slot| slot.x).collect();
+        if let Some(expected) = slots.as_ref() {
+            assert_eq!(
+                columns, *expected,
+                "row {idx} puts its buttons where the others do"
+            );
+        } else {
+            slots = Some(columns);
+        }
+        // The three buttons end just inside the card, on every row.
+        let last = bounds[2];
+        let card_right = card.bounds().x + card.bounds().width;
+        assert!(
+            (last.x + last.width - card_right + 8.0).abs() < 0.5,
+            "row {idx}: delete ends at {} but the card at {card_right}",
+            last.x + last.width
+        );
+    }
+}
+
+#[test]
+fn pinned_entries_are_set_apart_by_a_wider_gap() {
+    let mut app = popup_app("history", PopupSurface::LayerSurface, 360, 580);
+    app.history.clear();
+    for pinned in [true, true, false, false] {
+        push_pinned_text(&mut app, "short", pinned);
+    }
+    app.recompute_filtered_indices();
+    let node = layout_element(
+        super::super::view_window(&app, app.popup.unwrap()),
+        360.0,
+        580.0,
+    );
+    let content = popup_content(&node);
+    let column = &content.children()[2].children()[0].children()[0].children()[0];
+    let gap = |a: usize, b: usize| {
+        column.children()[b].bounds().y
+            - (column.children()[a].bounds().y + column.children()[a].bounds().height)
+    };
+    // The list holds four cards and the spacer between the second and third.
+    assert_eq!(column.children().len(), 5);
+    assert!((gap(0, 1) - 4.0).abs() < 0.5);
+    assert!((gap(1, 3) - 12.0).abs() < 0.5, "between pins and the rest");
+    assert!((gap(3, 4) - 4.0).abs() < 0.5);
 }
 
 #[test]
@@ -290,12 +473,12 @@ fn url_text_and_image_badges_still_emit_copy_on_click() {
         let node = element.as_widget_mut().layout(
             &mut tree,
             &renderer,
-            &layout::Limits::new(Size::ZERO, Size::new(328.0, 112.0)),
+            &layout::Limits::new(Size::ZERO, Size::new(328.0, 400.0)),
         );
         let cursor = mouse::Cursor::Available(if image {
             Point::new(24.0, 16.0)
         } else {
-            Point::new(80.0, 56.0)
+            Point::new(80.0, node.bounds().height / 2.0)
         });
         let mut messages = Vec::new();
         for event in [
@@ -310,7 +493,7 @@ fn url_text_and_image_badges_still_emit_copy_on_click() {
                 &renderer,
                 &mut clipboard::Null,
                 &mut Shell::new(&mut messages),
-                &Rectangle::with_size(Size::new(328.0, 112.0)),
+                &Rectangle::with_size(Size::new(328.0, 400.0)),
             );
         }
         assert_eq!(
@@ -373,7 +556,7 @@ fn row_actions_do_not_copy_or_activate_when_dragged_off_target() {
                     &renderer,
                     &mut clipboard::Null,
                     &mut Shell::new(&mut messages),
-                    &Rectangle::with_size(Size::new(328.0, 112.0)),
+                    &Rectangle::with_size(Size::new(328.0, 400.0)),
                 );
             }
             assert!(
@@ -385,8 +568,8 @@ fn row_actions_do_not_copy_or_activate_when_dragged_off_target() {
                 .iter()
                 .filter(|message| match slot {
                     0 => matches!(message, Message::TogglePin(0)),
-                    1 => matches!(message, Message::RemoveHistory(0)),
-                    _ => matches!(message, Message::OpenPreview(0)),
+                    1 => matches!(message, Message::OpenPreview(0)),
+                    _ => matches!(message, Message::RemoveHistory(0)),
                 })
                 .count();
             assert_eq!(matching, usize::from(release_inside));
@@ -400,38 +583,6 @@ fn row_actions_do_not_copy_or_activate_when_dragged_off_target() {
                     .count(),
                 matching
             );
-        }
-    }
-}
-
-#[test]
-fn pin_and_delete_targets_align_across_text_image_and_previewless_rows() {
-    let mut app = AppModel::default();
-    push_text(&mut app, "Short text");
-    push_text(&mut app, &"Long text ".repeat(40));
-    push_image(&mut app, "image/png");
-    let mut expected = None;
-    for idx in 0..app.history.len() {
-        let node = layout_element(
-            history_row(RowRenderState::from_app(&app, idx, &app.history[idx])),
-            328.0,
-            112.0,
-        );
-        let row = popup_content(&node);
-        let actions = &row.children()[1].children()[0];
-        assert_eq!(
-            actions.children().len(),
-            3,
-            "pin, delete, preview or its reserved slot"
-        );
-        let centers = (
-            actions.children()[0].bounds().center_y(),
-            actions.children()[1].bounds().center_y(),
-        );
-        if let Some(expected) = expected {
-            assert_eq!(centers, expected);
-        } else {
-            expected = Some(centers);
         }
     }
 }

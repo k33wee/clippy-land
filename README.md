@@ -33,7 +33,7 @@ You can also [set up a keyboard shortcut](#keyboard-shortcut).
 - Keep a history of recent clipboard entries (text + images), with configurable limits
 - Copy an entry with a single click or Enter, optionally paste it into the previously focused app, and auto-close the popup
 - Remove individual entries from the history
-- About and Settings sit above a full-width search field; a small, right-aligned **Clear** action below search removes only unpinned entries
+- About and Settings sit on top, above a search field that shares its row with a small **Clear** action removing only unpinned entries
 - Pin important entries to the top of the history; pinned entries persist across app restarts (configurable pin limit)
 - **Private mode** pauses the history: switch it with the padlock in the popup header or in Settings, and nothing new is recorded until it is switched off. Existing entries stay available, the panel icon turns into a padlock, and the switch is remembered across restarts
 - In-popup **Settings** panel to adjust limits and apply them immediately:
@@ -45,12 +45,14 @@ You can also [set up a keyboard shortcut](#keyboard-shortcut).
   - max image dimensions
   - paste into the active app after selection
   - close the popup after selection
-- A unified history list with subtle separators and consistent text/image rows:
-  - text entries show a bounded, four-line excerpt; URL styling remains copy-on-selection, and the eye button opens the existing full-text preview
-  - larger contain-fit thumbnails and right-side row actions keep fixed geometry; original dimensions appear in an image badge on hover or keyboard focus, with format and file size in its tooltip
+- One card per entry, with a little space between entries and a wider gap after the pinned ones:
+  - a text row is only as tall as its excerpt needs, from one line up to four, so short entries pack tightly while a row never changes height on hover or keyboard focus
+  - URL styling remains copy-on-selection, and the eye button opens the full-text preview
+  - each row keeps its actions in one line on the right, in the order pin, preview, delete; rows without a preview reserve that slot so every button is in the same place on every row
+  - image rows keep a fixed height with contain-fit thumbnails; original dimensions appear in an image badge on hover or keyboard focus, with format and file size in its tooltip
   - image rows have an eye button for a larger, contain-fit preview, decoded on demand with bounded memory
   - empty history and unmatched searches show a centered status and a helpful hint
-- Move between entries with keyboard ( **up/down** or **k/j** to navigate rows; **left/right** or **h/l** to move between row actions: copy, preview (when available), pin, delete)
+- Move between entries with keyboard ( **up/down** or **k/j** to navigate rows; **left/right** or **h/l** to move between the entry and its row actions: copy, pin, preview (when available), delete)
 - Keyboard activation and escape behavior:
   - press **Enter** on an entry to copy it and, by default, paste it into the previously focused app
   - press **Enter** on the focused row action (including the preview eye button) to activate that action

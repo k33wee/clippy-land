@@ -4,7 +4,7 @@ mod about;
 mod overlay;
 mod settings;
 
-use super::row::{RowContent, RowRenderState, history_row};
+use super::row::{PINNED_GAP, ROW_GAP, RowContent, RowRenderState, history_row};
 use super::style::{
     ControlTone, control_svg_style, header_icon_button_class, layer_popup_style,
     quiet_clear_button_class,
@@ -17,7 +17,9 @@ use cosmic::prelude::*;
 use cosmic::widget;
 use std::time::Instant;
 
-const HISTORY_VIEWPORT_HEIGHT: f32 = 420.0;
+/// Height of the anchored popup's list. With the header, the search row, and
+/// the padding this keeps the popup at its reference height of 580 px.
+const HISTORY_VIEWPORT_HEIGHT: f32 = 456.0;
 
 /// Main window content, shown when the applet runs outside the panel.
 pub(super) fn view(app: &AppModel) -> Element<'_, Message> {
@@ -117,13 +119,16 @@ pub(super) fn view_window(app: &AppModel, id: Id) -> Element<'_, Message> {
         });
         content = content.push(page);
     } else {
-        // The header, search, and separate Clear strip retain their geometry
-        // while controls initialize or a query/preview hides the Clear action.
-        content = content
-            .push(history_header(
-                app.popup_controls_ready,
-                app.settings.private_mode,
-            ))
+        // The header and the search row keep their geometry while the controls
+        // initialize, and Clear only appears on that row when it has work to do.
+        content = content.push(history_header(
+            app.popup_controls_ready,
+            app.settings.private_mode,
+        ));
+        let mut search_row = widget::row::Row::new()
+            .spacing(8)
+            .align_y(Alignment::Center)
+            .width(Length::Fill)
             .push(
                 widget::search_input(fl!("search-placeholder"), &app.search_query)
                     .style(cosmic::theme::TextInput::Default)
@@ -132,16 +137,12 @@ pub(super) fn view_window(app: &AppModel, id: Id) -> Element<'_, Message> {
                     .on_clear(Message::SearchChanged(String::new()))
                     .width(Length::Fill),
             );
-        let mut clear_strip = widget::row::Row::new()
-            .height(28)
-            .align_y(Alignment::Center)
-            .push(widget::space().width(Length::Fill));
         if app.popup_controls_ready
             && !app.history.is_empty()
             && app.search_query.is_empty()
             && !app.preview_is_open()
         {
-            clear_strip = clear_strip.push(widget::tooltip(
+            search_row = search_row.push(widget::tooltip(
                 widget::button::text(fl!("clear"))
                     .class(quiet_clear_button_class())
                     .padding([4, 12])
@@ -151,7 +152,7 @@ pub(super) fn view_window(app: &AppModel, id: Id) -> Element<'_, Message> {
                 widget::tooltip::Position::Bottom,
             ));
         }
-        content = content.push(clear_strip);
+        content = content.push(search_row);
         let history_area: Element<'_, Message> = if let Some(text) =
             selected_text_overlay(app, &visible)
         {
@@ -363,19 +364,18 @@ fn history_scrollable_area<'a>(
     if visible.is_empty() {
         return empty_history_state(!app.history.is_empty(), is_layer, private);
     }
-    let mut rows = widget::column::Column::new().spacing(0);
+    // One card per entry with a little space between them; the pinned entries
+    // are set apart from the rest by a wider gap instead of a divider.
+    let mut rows = widget::column::Column::new().spacing(ROW_GAP);
     let pinned_count = app.history.iter().filter(|item| item.pinned).count();
     for (position, &idx) in visible.iter().enumerate() {
-        if position > 0 {
-            if app.search_query.is_empty()
-                && idx == pinned_count
-                && pinned_count > 0
-                && pinned_count < app.history.len()
-            {
-                rows = rows.push(widget::divider::horizontal::default());
-            } else {
-                rows = rows.push(widget::divider::horizontal::light());
-            }
+        if position > 0
+            && app.search_query.is_empty()
+            && idx == pinned_count
+            && pinned_count > 0
+            && pinned_count < app.history.len()
+        {
+            rows = rows.push(widget::space().height(PINNED_GAP));
         }
         let state = RowRenderState::from_app(app, idx, &app.history[idx]);
         if matches!(state.content, RowContent::Image { .. }) {
@@ -390,7 +390,6 @@ fn history_scrollable_area<'a>(
             .width(Length::Fill)
             .height(height),
     )
-    .class(cosmic::theme::Container::List)
     .height(height)
     .max_height(if is_layer {
         crate::app::surfaces::TOGGLE_POPUP_HEIGHT as f32

@@ -1,5 +1,9 @@
 use crate::app::{AppModel, Message};
-use cosmic::iced::widget::scrollable::{self, AbsoluteOffset, RelativeOffset, Viewport};
+use cosmic::iced::Rectangle;
+use cosmic::iced::Vector;
+use cosmic::iced::core::widget::Id;
+use cosmic::iced::core::widget::operation::{Operation, Scrollable};
+use cosmic::iced::widget::scrollable::{self, AbsoluteOffset};
 use cosmic::prelude::*;
 
 const TEXT_OVERLAY_KEYBOARD_SCROLL_DELTA: f32 = 48.0;
@@ -22,81 +26,81 @@ fn scroll_text_overlay_by(delta_y: f32) -> Task<cosmic::Action<Message>> {
 }
 
 /// Scrolls the history so the keyboard-selected row is visible.
+///
+/// Rows are as tall as their text makes them, so instead of estimating where
+/// a row lies, [`EnsureRowVisible`] reads the bounds the row was laid out
+/// with and scrolls by exactly the amount that is missing.
 pub(super) fn scroll_selection_into_view(
-    app: &AppModel,
+    _app: &AppModel,
     selected_index: usize,
 ) -> Task<cosmic::Action<Message>> {
-    let current_top = app
-        .history_viewport
-        .map(|viewport| viewport.relative_offset().y);
-    let visible_fraction = app.history_viewport.map(visible_vertical_fraction);
-
-    desired_scroll_y(
-        current_top,
-        visible_fraction,
-        selected_index,
-        app.history.len(),
-    )
-    .map(|y| {
-        scrollable::snap_to(
-            crate::app::history_scroll_id(),
-            RelativeOffset { x: 0.0, y }.into(),
-        )
+    cosmic::iced::runtime::task::widget(EnsureRowVisible {
+        row: crate::app::view::row_id(selected_index),
+        bounds: None,
     })
-    .unwrap_or_else(Task::none)
+    .map(|_| cosmic::Action::None)
 }
 
-fn visible_vertical_fraction(viewport: Viewport) -> f32 {
-    let bounds = viewport.bounds();
-    let content_bounds = viewport.content_bounds();
-
-    if content_bounds.height <= 0.0 {
-        1.0
-    } else {
-        (bounds.height / content_bounds.height).clamp(0.0, 1.0)
-    }
-}
-
-/// Relative scroll offset that brings `selected_index` into view, or `None`
-/// when the list already shows it or there is nothing to scroll.
-///
-/// `current_top` is the viewport's current relative offset and
-/// `visible_fraction` the share of the content that is visible; either may be
-/// unknown before the first scroll event.
+/// How far the row at `row` has to move to lie inside `viewport`; `0.0` when
+/// it already does. Positive values scroll down.
 #[must_use]
-pub(super) fn desired_scroll_y(
-    current_top: Option<f32>,
-    visible_fraction: Option<f32>,
-    selected_index: usize,
-    item_count: usize,
-) -> Option<f32> {
-    if item_count <= 1 {
-        return None;
-    }
-
-    let row_fraction = 1.0 / item_count as f32;
-    let target_center = (selected_index.min(item_count - 1) as f32 + 0.5) * row_fraction;
-
-    let (Some(current_top), Some(visible_fraction)) = (current_top, visible_fraction) else {
-        return Some(target_center.clamp(0.0, 1.0));
-    };
-
-    if !current_top.is_finite() || !visible_fraction.is_finite() {
-        return Some(target_center.clamp(0.0, 1.0));
-    }
-
-    let visible_fraction = visible_fraction.clamp(0.0, 1.0);
-    if visible_fraction >= 0.999 {
-        return None;
-    }
-
-    let scrollable_fraction = (1.0 - visible_fraction).max(f32::EPSILON);
-    let desired_top =
-        ((target_center - (visible_fraction / 2.0)) / scrollable_fraction).clamp(0.0, 1.0);
-
-    if (current_top - desired_top).abs() <= (row_fraction / scrollable_fraction) / 3.0 {
-        None
+pub(super) fn scroll_shortfall(row: Rectangle, viewport: Rectangle) -> f32 {
+    if row.y < viewport.y {
+        row.y - viewport.y
+    } else if row.y + row.height > viewport.y + viewport.height {
+        row.y + row.height - (viewport.y + viewport.height)
     } else {
-        Some(desired_top)
+        0.0
+    }
+}
+
+/// Widget operation that brings one history row into view. Rows are visited
+/// before the scrollable that contains them, so the row's bounds are known
+/// by the time the history scrollable reports itself, together with how far
+/// the list is scrolled.
+struct EnsureRowVisible {
+    row: Id,
+    bounds: Option<Rectangle>,
+}
+
+impl Operation<()> for EnsureRowVisible {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+        operate(self);
+    }
+
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+        if id == Some(&self.row) {
+            self.bounds = Some(bounds);
+        }
+    }
+
+    fn scrollable(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        content_bounds: Rectangle,
+        translation: Vector,
+        state: &mut dyn Scrollable,
+    ) {
+        if id != Some(&crate::app::history_scroll_id()) {
+            return;
+        }
+        let Some(row) = self.bounds.take() else {
+            return;
+        };
+        // Rows report where they sit in the content; the scrollable's
+        // translation is how far the list is scrolled down, moving them up.
+        let row = row - translation;
+        let shortfall = scroll_shortfall(row, bounds);
+        if shortfall != 0.0 {
+            state.scroll_by(
+                AbsoluteOffset {
+                    x: 0.0,
+                    y: shortfall,
+                },
+                bounds,
+                content_bounds,
+            );
+        }
     }
 }

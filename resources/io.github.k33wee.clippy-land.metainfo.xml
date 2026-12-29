@@ -48,15 +48,15 @@
       </li>
       <li xml:lang="pl">W ustawieniach wyskakującego okna można dostosować limity: maksymalnych liczby pozycji w historii, przypiętych pozycji, bitów obrazów i ich wymiarów</li>
       <li>
-        Smooth row behavior for text and image entries: text rows stay collapsed in-list
-        and expose a lens button for a large full-text preview overlay inside the popup;
-        image previews keep a fixed size and centered row actions for stable targeting.
+        One card per entry: text rows are only as tall as their excerpt needs (up to four lines)
+        and keep their pin, preview, and delete actions in one line on the right;
+        image previews keep a fixed size, so no row changes height on hover.
       </li>
       <li xml:lang="pl">Inteligentnie dostosowuje się do wielkości apletu tekst i obrazy. Tekst po naciśnięciu ikony lupy pokazuje się w całości, a obrazy zawsze są dostępne w podobnym miejscu.</li>
       <li>
-        Move between entries with keyboard (up/down or k/j to navigate rows; left/right or h/l to move between row actions: copy, preview (when available), pin, delete)
+        Move between entries with keyboard (up/down or k/j to navigate rows; left/right or h/l to move between the entry and its row actions: copy, pin, preview (when available), delete)
       </li>
-      <li xml:lang="pl">Poruszaj się pomiędzy pozycjami przy pomocy klawiatury (góra/dół lub k/j pomiędzy wierszami, lewy/prawy lub h/l między akcjami: kopiuj, podgląd, przypnij, usuń)</li>
+      <li xml:lang="pl">Poruszaj się pomiędzy pozycjami przy pomocy klawiatury (góra/dół lub k/j pomiędzy wierszami, lewy/prawy lub h/l między wpisem i jego akcjami: kopiuj, przypnij, podgląd, usuń)</li>
       <li>
         Keyboard activation and escape behavior: press Enter on the focused action
         (including text preview lens), Q to close the text preview overlay, and Esc to close the popup.

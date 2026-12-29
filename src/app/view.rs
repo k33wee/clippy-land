@@ -9,6 +9,7 @@ pub(crate) mod summary;
 mod tests;
 
 pub(super) use popup::filtered_indices;
+pub(in crate::app) use row::row_id;
 
 use super::{AppModel, Message};
 use cosmic::iced::window::Id;

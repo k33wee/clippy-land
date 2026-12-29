@@ -74,6 +74,9 @@ pub(super) fn update(app: &mut AppModel, message: Message) -> Task<cosmic::Actio
     Task::none()
 }
 
+#[cfg(test)]
+pub(super) use navigation::adjacent_focus_part;
+
 /// Cached thumbnail handles for the entries that already carry one.
 pub(super) fn warm_thumbnail_handles(app: &mut AppModel) {
     popup::warm_for_first_popup(app);

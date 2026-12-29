@@ -47,9 +47,10 @@ pub(super) fn row_label(state: &RowRenderState, show_metadata: bool) -> Element<
                     .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(4)))
                     .into()
             };
+            // `Shrink` keeps the row as tall as the text it shows.
             widget::container(text)
                 .width(Length::Fill)
-                .center_y(Length::Fill)
+                .center_y(Length::Shrink)
                 .into()
         }
         RowContent::Image {

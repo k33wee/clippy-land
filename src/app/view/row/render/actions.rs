@@ -7,11 +7,18 @@ use super::super::{RowContent, RowRenderState};
 use crate::app::model::FocusPart;
 use crate::app::{Message, icons};
 use crate::fl;
-use cosmic::iced::Length;
+use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget;
 
-/// Pin, preview, and delete buttons of a row.
+/// Space between two row action buttons.
+const ACTION_GAP: f32 = 2.0;
+/// Edge of a row action button: a 16 px glyph in a 26 px target.
+const ACTION_SIZE: f32 = 26.0;
+
+/// Row actions in one line beside the entry: pin, preview (or the space it
+/// would take), then delete. Keeping the slot means every row has its
+/// buttons at the same place, and delete is never next to pin.
 pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
     let pin_active = state.row_keyboard_focus == Some(FocusPart::Pin)
         || state.hovered_focus == Some(FocusPart::Pin);
@@ -20,32 +27,26 @@ pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
         || state.preview_open;
     let remove_active = state.row_keyboard_focus == Some(FocusPart::Remove)
         || state.hovered_focus == Some(FocusPart::Remove);
-
-    let mut actions = widget::column::Column::new()
-        .spacing(2)
-        .align_x(cosmic::iced::Alignment::Center);
-
-    actions = actions
-        .push(pin_button(state, pin_active))
-        .push(remove_button(state, remove_active));
-    if matches!(
+    let has_preview = matches!(
         &state.content,
         RowContent::Text {
             overlay_available: true,
             ..
         } | RowContent::Image { .. }
-    ) {
+    );
+
+    let mut actions = widget::row::Row::new()
+        .spacing(ACTION_GAP)
+        .align_y(Alignment::Center)
+        .push(pin_button(state, pin_active));
+    if has_preview {
         actions = actions.push(preview_button(state, preview_active));
     } else {
-        // Keep pin/delete targets aligned even when this item has no preview.
-        actions = actions.push(widget::space().height(26));
+        actions = actions.push(widget::space().width(ACTION_SIZE).height(ACTION_SIZE));
     }
 
-    widget::container(actions)
-        .width(Length::Fixed(36.0))
-        .height(Length::Fill)
-        .align_y(cosmic::iced::Alignment::Center)
-        .padding([8, 2])
+    widget::container(actions.push(remove_button(state, remove_active)))
+        .padding([0, 8, 0, 0])
         .into()
 }
 
