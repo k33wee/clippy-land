@@ -57,6 +57,12 @@
       </li>
       <li xml:lang="pl">Poruszaj się pomiędzy pozycjami przy pomocy klawiatury (góra/dół lub k/j pomiędzy wierszami, lewy/prawy lub h/l między wpisem i jego akcjami: kopiuj, przypnij, podgląd, usuń)</li>
       <li>
+        Private mode stops the history from recording while it is on, and the setting is remembered across restarts.
+      </li>
+      <li>
+        The whole history is saved between sessions; pinned entries always, the others while "Keep history between restarts" is on.
+      </li>
+      <li>
         Keyboard activation and escape behavior: press Enter on the focused action
         (including text preview lens), Q to close the text preview overlay, and Esc to close the popup.
       </li>
@@ -124,6 +130,19 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.1.0" date="2026-12-29">
+      <url type="details">https://github.com/k33wee/clippy-land/releases/tag/v2.1.0</url>
+      <description>
+        <p>Private mode, compact rows, and a history that is saved between sessions.</p>
+        <ul>
+          <li>Private mode: a padlock switch in the popup and a setting stop the history from recording, so sensitive clips are never stored. The switch is remembered across restarts.</li>
+          <li>The whole history is now saved and restored on the next start, not only pinned entries; "Keep history between restarts" turns that off. Saving runs in the background without timers, and files are readable by the owner only.</li>
+          <li>Compact layout: search and Clear on one row, one card per entry in a fixed 76 px row so about six entries fit, and pin, preview, and delete in a rail on the right. Rows with nothing to preview end with a dimmed eye.</li>
+          <li>Keyboard selection scrolls the chosen row fully into view whatever its height.</li>
+          <li>Refreshed screenshots, and one workflow each for build, release, lint, tests, and commit messages.</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-11-09">
       <url type="details">https://github.com/k33wee/clippy-land/releases/tag/v2.0.0</url>
       <description>

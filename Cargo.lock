@@ -905,7 +905,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-applet-clippy-land"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "async-io",
  "bitflags 2.13.2",

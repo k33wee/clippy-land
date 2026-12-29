@@ -1,6 +1,6 @@
 [package]
 name = "cosmic-applet-clippy-land"
-version = "2.0.0"
+version = "2.1.0"
 authors = ["k33wee (https://github.com/k33wee)"]
 edition = "2024"
 license = "GPL-3.0-or-later"
