@@ -27,7 +27,7 @@ fn scroll_text_overlay_by(delta_y: f32) -> Task<cosmic::Action<Message>> {
 
 /// Scrolls the history so the keyboard-selected row is visible.
 ///
-/// Rows are as tall as their text makes them, so instead of estimating where
+/// Text and image rows differ in height, so instead of estimating where
 /// a row lies, [`EnsureRowVisible`] reads the bounds the row was laid out
 /// with and scrolls by exactly the amount that is missing.
 pub(super) fn scroll_selection_into_view(

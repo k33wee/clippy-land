@@ -15,8 +15,10 @@ use cosmic::widget;
 const ACTION_GAP: f32 = 2.0;
 /// Edge of a row action button: a 16 px glyph in a 26 px target.
 const ACTION_SIZE: f32 = 26.0;
+/// Width of the rail: a button plus the gap that keeps it off the card's edge.
+const ACTION_RAIL_WIDTH: f32 = 40.0;
 
-/// Row actions in one line beside the entry: pin, preview (or the space it
+/// Row actions in a rail beside the entry: pin, preview (or the space it
 /// would take), then delete. Keeping the slot means every row has its
 /// buttons at the same place, and delete is never next to pin.
 pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
@@ -35,9 +37,9 @@ pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
         } | RowContent::Image { .. }
     );
 
-    let mut actions = widget::row::Row::new()
+    let mut actions = widget::column::Column::new()
         .spacing(ACTION_GAP)
-        .align_y(Alignment::Center)
+        .align_x(Alignment::Center)
         .push(pin_button(state, pin_active));
     if has_preview {
         actions = actions.push(preview_button(state, preview_active));
@@ -46,7 +48,9 @@ pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
     }
 
     widget::container(actions.push(remove_button(state, remove_active)))
-        .padding([0, 8, 0, 0])
+        .width(ACTION_RAIL_WIDTH)
+        .height(Length::Fill)
+        .align_y(Alignment::Center)
         .into()
 }
 

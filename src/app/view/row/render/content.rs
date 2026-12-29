@@ -38,19 +38,18 @@ pub(super) fn row_label(state: &RowRenderState, show_metadata: bool) -> Element<
                         21.0.into(),
                     ))
                     .width(Length::Fill)
-                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(4)))
+                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(3)))
                     .into()
             } else {
                 widget::text::body(expanded_summary.clone())
                     .font(cosmic::font::semibold())
                     .width(Length::Fill)
-                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(4)))
+                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(3)))
                     .into()
             };
-            // `Shrink` keeps the row as tall as the text it shows.
             widget::container(text)
                 .width(Length::Fill)
-                .center_y(Length::Shrink)
+                .center_y(Length::Fill)
                 .into()
         }
         RowContent::Image {

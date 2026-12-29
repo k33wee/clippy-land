@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::model::{FocusPart, PopupSurface};
-use crate::app::view::row::{IMAGE_ROW_HEIGHT, history_row};
+use crate::app::view::row::{IMAGE_ROW_HEIGHT, TEXT_ROW_HEIGHT, history_row};
 use cosmic::iced::advanced::{layout, widget::Tree};
 use cosmic::iced::{Font, Size, window::Id};
 use cosmic::prelude::*;
@@ -79,13 +79,8 @@ fn offset(point: cosmic::iced::Point) -> cosmic::iced::Vector {
     cosmic::iced::Vector::new(point.x, point.y)
 }
 
-/// Height of a text row showing `lines` of its excerpt.
-fn text_row_height(lines: u32) -> f32 {
-    21.0 * lines as f32 + 16.0
-}
-
 #[test]
-fn text_rows_take_the_height_of_their_excerpt_and_images_keep_theirs() {
+fn text_rows_share_one_height_and_images_keep_theirs() {
     let mut app = AppModel::default();
     push_text(&mut app, "Short text");
     push_text(
@@ -93,42 +88,23 @@ fn text_rows_take_the_height_of_their_excerpt_and_images_keep_theirs() {
         "Two lines of text that do not fit on a single line at this width",
     );
     push_text(&mut app, &"Long Unicode text 日本語 🦀 ".repeat(20));
-    push_text(&mut app, &"語".repeat(200));
-    push_text(&mut app, "First line\nSecond line\nThird line");
     push_image(&mut app, "image/png");
 
     for width in [240.0, 328.0, 520.0] {
-        let height = |idx: usize| {
-            layout_element(
+        for idx in 0..3 {
+            let node = layout_element(
                 history_row(RowRenderState::from_app(&app, idx, &app.history[idx])),
                 width,
                 400.0,
-            )
-            .bounds()
-            .height
-        };
-        // A short entry is a single line, whatever the width.
-        assert!((height(0) - text_row_height(1)).abs() < 1.0, "{width}");
-        // A mid-length entry uses between one and four lines.
-        assert!(
-            text_row_height(1) - 1.0 <= height(1) && height(1) <= text_row_height(4) + 1.0,
-            "{width}: {}",
-            height(1)
-        );
-        // Long excerpts stop at four lines; the preview shows the rest.
-        for idx in [2, 3] {
-            assert!(
-                (height(idx) - text_row_height(4)).abs() < 1.0,
-                "{width}: {idx}"
             );
+            assert_eq!(node.bounds().height, TEXT_ROW_HEIGHT, "{width}: {idx}");
         }
-        // Three short lines may share a line on a wide row, but never need more.
-        assert!(
-            text_row_height(1) - 1.0 <= height(4) && height(4) <= text_row_height(3) + 1.0,
-            "{width}: {}",
-            height(4)
+        let node = layout_element(
+            history_row(RowRenderState::from_app(&app, 3, &app.history[3])),
+            width,
+            400.0,
         );
-        assert!((height(5) - IMAGE_ROW_HEIGHT).abs() < 1.0, "{width}");
+        assert_eq!(node.bounds().height, IMAGE_ROW_HEIGHT, "{width}");
     }
 }
 
@@ -299,7 +275,7 @@ fn clear_visibility_never_moves_the_search_or_list() {
 }
 
 #[test]
-fn entries_are_spaced_cards_with_their_actions_in_pin_preview_delete_order() {
+fn entries_are_spaced_cards_with_a_pin_preview_delete_rail() {
     let mut app = popup_app("history", PopupSurface::LayerSurface, 360, 580);
     app.history.clear();
     push_text(&mut app, "short");
@@ -347,10 +323,10 @@ fn entries_are_spaced_cards_with_their_actions_in_pin_preview_delete_order() {
             .map(|slot| (slot.center_x(), slot.center_y()))
             .collect();
         for pair in centers.windows(2) {
-            assert!(pair[1].0 > pair[0].0, "left to right");
-            assert!((pair[1].1 - pair[0].1).abs() < 0.5, "one line, row {idx}");
+            assert!((pair[1].0 - pair[0].0).abs() < 0.5, "one column, row {idx}");
+            assert!(pair[1].1 > pair[0].1, "top to bottom, row {idx}");
         }
-        // Centered in rows of different heights, but always at the same x.
+        // Same column on every row.
         let columns: Vec<f32> = bounds.iter().map(|slot| slot.x).collect();
         if let Some(expected) = slots.as_ref() {
             assert_eq!(
@@ -360,13 +336,12 @@ fn entries_are_spaced_cards_with_their_actions_in_pin_preview_delete_order() {
         } else {
             slots = Some(columns);
         }
-        // The three buttons end just inside the card, on every row.
-        let last = bounds[2];
-        let card_right = card.bounds().x + card.bounds().width;
+        // The rail ends just inside the card, on every row.
+        let rail = strip_box.bounds() + offset(card.bounds().position());
         assert!(
-            (last.x + last.width - card_right + 8.0).abs() < 0.5,
-            "row {idx}: delete ends at {} but the card at {card_right}",
-            last.x + last.width
+            (rail.x + rail.width - (card.bounds().x + card.bounds().width)).abs() < 0.5,
+            "row {idx}: {rail:?} vs {:?}",
+            card.bounds()
         );
     }
 }
