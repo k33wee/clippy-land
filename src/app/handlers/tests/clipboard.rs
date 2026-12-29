@@ -40,6 +40,35 @@ fn clipboard_changed_dedupes_and_preserves_pin_state() {
 }
 
 #[test]
+fn clipboard_changed_is_not_recorded_while_private_mode_is_on() {
+    let mut app = AppModel::default();
+    app.history.push_back(text_item("earlier", false));
+    app.search_query = "earlier".into();
+    app.recompute_filtered_indices();
+    app.settings.private_mode = true;
+
+    dispatch(&mut app, Message::ClipboardChanged(text_entry("secret")));
+    dispatch(&mut app, Message::ClipboardChanged(image_entry(7)));
+
+    assert_eq!(app.history.len(), 1);
+    assert_eq!(item_text(&app.history[0]), "earlier");
+    assert!(app.thumbnail_handles.is_empty());
+    assert!(app.failed_thumbnails.is_empty());
+
+    // What is already in the history stays usable.
+    dispatch(&mut app, Message::TogglePin(0));
+    assert!(app.history[0].pinned);
+
+    app.settings.private_mode = false;
+    dispatch(
+        &mut app,
+        Message::ClipboardChanged(text_entry("public again")),
+    );
+    assert_eq!(app.history.len(), 2);
+    assert_eq!(item_text(&app.history[1]), "public again");
+}
+
+#[test]
 fn text_only_capture_ignores_late_images_without_changing_existing_history() {
     let mut app = AppModel::default();
     app.settings.capture_images = false;

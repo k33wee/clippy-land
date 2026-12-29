@@ -81,7 +81,7 @@ struct DebugService {
 impl DebugService {
     /// Simulates a key press in the popup: `down`, `up`, `left`, `right`,
     /// `enter`, `escape`, `q`, or a single vim letter; `icon` toggles the
-    /// popup the way a panel icon click does.
+    /// popup the way a panel icon click does and `private` flips private mode.
     async fn key(&self, key: &str) {
         let Some(message) = message_for_debug_key(key) else {
             return;
@@ -98,7 +98,8 @@ impl DebugService {
 
     /// Returns a summary of the history and popup state, newest entry first,
     /// one line per entry (`text <pinned> <text>` or `image <pinned> <mime>
-    /// <bytes>`), followed by `popup <open|closed>` and `hover <index|none>`.
+    /// <bytes>`), followed by `popup <open|closed>`, `private <on|off>`, and
+    /// `hover <index|none>`.
     /// Empty when the applet did not answer in time.
     async fn history(&self) -> String {
         use std::sync::{Arc, Mutex};
@@ -141,6 +142,7 @@ pub(crate) fn message_for_debug_key(key: &str) -> Option<Message> {
         "escape" | "esc" => Some(Message::EscapePressed),
         "q" => Some(Message::ClosePreview),
         "icon" => Some(Message::TogglePopup),
+        "private" => Some(Message::TogglePrivateMode),
         _ => None,
     }
 }
@@ -304,6 +306,7 @@ mod tests {
             ("esc", Message::EscapePressed),
             ("q", Message::ClosePreview),
             ("icon", Message::TogglePopup),
+            ("Private", Message::TogglePrivateMode),
         ] {
             assert!(same_variant(message_for_debug_key(key), expected), "{key}");
         }

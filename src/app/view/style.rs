@@ -163,6 +163,33 @@ fn clear_button_style(theme: &cosmic::Theme, tone: ControlTone, opacity: f32) ->
     }
 }
 
+/// Header icon button that keeps the usual hover and press highlight. The
+/// glyph's color (neutral or accent) is chosen by the caller through its SVG
+/// class, as a button's `icon_color` does not reach its content.
+#[must_use]
+pub(super) fn header_icon_button_class() -> cosmic::theme::Button {
+    cosmic::theme::Button::Custom {
+        active: Box::new(|_, theme| header_icon_button_style(theme, 0.0)),
+        disabled: Box::new(|theme| header_icon_button_style(theme, 0.0)),
+        hovered: Box::new(|_, theme| header_icon_button_style(theme, 0.1)),
+        pressed: Box::new(|_, theme| header_icon_button_style(theme, 0.2)),
+    }
+}
+
+fn header_icon_button_style(theme: &cosmic::Theme, highlight: f32) -> ButtonStyle {
+    let c = theme.cosmic();
+    let on_color: Color = theme.current_container().component.on.into();
+    ButtonStyle {
+        background: Some(Background::Color(Color {
+            a: highlight,
+            ..on_color
+        })),
+        border_radius: c.corner_radii.radius_s.into(),
+        text_color: Some(on_color),
+        ..Default::default()
+    }
+}
+
 /// A small neutral chip on its own strip, rather than a red footer pill.
 #[must_use]
 pub(super) fn quiet_clear_button_class() -> cosmic::theme::Button {
@@ -220,6 +247,40 @@ pub(super) fn pressed_entry_button_style(theme: &cosmic::Theme) -> ButtonStyle {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn header_switch_highlights_on_hover_and_press_in_every_palette() {
+        for theme in [
+            cosmic::Theme::light(),
+            cosmic::Theme::dark(),
+            cosmic::Theme::light_hc(),
+            cosmic::Theme::dark_hc(),
+        ] {
+            let cosmic::theme::Button::Custom {
+                active,
+                hovered,
+                pressed,
+                ..
+            } = header_icon_button_class()
+            else {
+                panic!("custom header switch style");
+            };
+            let foreground = Color::from(theme.current_container().component.on);
+            for (style, alpha) in [
+                (active(false, &theme), 0.0),
+                (hovered(false, &theme), 0.1),
+                (pressed(false, &theme), 0.2),
+            ] {
+                assert_eq!(
+                    style.background,
+                    Some(Background::Color(Color {
+                        a: alpha,
+                        ..foreground
+                    }))
+                );
+            }
+        }
+    }
 
     #[test]
     fn toolbar_clear_is_neutral_at_rest_and_destructive_only_on_interaction() {

@@ -18,6 +18,37 @@ fn image_mib_error_message(error: ImageMiBError) -> String {
     }
 }
 
+/// Applies `change` to the settings and saves them at once. Returns whether
+/// the saved copy replaced `app.settings`; otherwise the previous settings stay
+/// in effect and the form shows the save error.
+fn persist_setting(app: &mut AppModel, change: impl FnOnce(&mut AppSettings)) -> bool {
+    let mut updated = app.settings.clone();
+    change(&mut updated);
+    match updated.save() {
+        Ok(()) => {
+            app.settings = updated;
+            app.settings_error = None;
+            true
+        }
+        Err(err) => {
+            app.settings_error = Some(fl!("settings-error-save", error = err.to_string()));
+            false
+        }
+    }
+}
+
+/// Switches private mode and saves it: a restart must not resume recording
+/// on its own, so the state is remembered rather than kept for the session.
+fn set_private_mode(app: &mut AppModel, enabled: bool) {
+    // Switched from the header, outside the form that would show a save error.
+    if !persist_setting(app, |settings| settings.private_mode = enabled) {
+        crate::log_line!(
+            "private mode could not be saved; the previous setting stays in effect: {}",
+            app.settings_error.as_deref().unwrap_or("")
+        );
+    }
+}
+
 /// Handles settings form messages; returns whether `message` was one of them.
 pub(super) fn handle(app: &mut AppModel, message: Message) -> bool {
     match message {
@@ -70,52 +101,35 @@ pub(super) fn handle(app: &mut AppModel, message: Message) -> bool {
             true
         }
         Message::SettingsCaptureImagesToggled(enabled) => {
-            let mut updated = app.settings.clone();
-            updated.capture_images = enabled;
-            match updated.save() {
-                Ok(()) => {
-                    app.settings = updated;
-                    clipboard::configure_image_capture(enabled);
-                    app.settings_error = None;
-                }
-                Err(err) => {
-                    app.settings_error = Some(fl!("settings-error-save", error = err.to_string()));
-                }
+            if persist_setting(app, |settings| settings.capture_images = enabled) {
+                clipboard::configure_image_capture(enabled);
             }
+            true
+        }
+        Message::SettingsPrivateModeToggled(enabled) => {
+            set_private_mode(app, enabled);
+            true
+        }
+        Message::TogglePrivateMode => {
+            set_private_mode(app, !app.settings.private_mode);
             true
         }
         Message::SettingsPasteOnActionToggled(enabled) => {
-            let mut updated = app.settings.clone();
-            updated.paste_on_action = enabled;
-            if enabled {
-                updated.close_popup_on_action = true;
-            }
-            match updated.save() {
-                Ok(()) => {
-                    app.settings = updated;
-                    app.settings_error = None;
+            persist_setting(app, |settings| {
+                settings.paste_on_action = enabled;
+                if enabled {
+                    settings.close_popup_on_action = true;
                 }
-                Err(err) => {
-                    app.settings_error = Some(fl!("settings-error-save", error = err.to_string()));
-                }
-            }
+            });
             true
         }
         Message::SettingsClosePopupOnActionToggled(enabled) => {
-            let mut updated = app.settings.clone();
-            updated.close_popup_on_action = enabled;
-            if !enabled {
-                updated.paste_on_action = false;
-            }
-            match updated.save() {
-                Ok(()) => {
-                    app.settings = updated;
-                    app.settings_error = None;
+            persist_setting(app, |settings| {
+                settings.close_popup_on_action = enabled;
+                if !enabled {
+                    settings.paste_on_action = false;
                 }
-                Err(err) => {
-                    app.settings_error = Some(fl!("settings-error-save", error = err.to_string()));
-                }
-            }
+            });
             true
         }
         Message::ApplySettings => {
@@ -201,6 +215,7 @@ pub(super) fn handle(app: &mut AppModel, message: Message) -> bool {
             let updated = AppSettings {
                 schema_version: 1,
                 capture_images: app.settings.capture_images,
+                private_mode: app.settings.private_mode,
                 paste_on_action: app.settings.paste_on_action,
                 close_popup_on_action: app.settings.close_popup_on_action,
                 max_history,

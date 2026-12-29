@@ -49,6 +49,8 @@ pub enum Message {
     SearchChanged(String),
     ToggleSettingsPanel,
     ToggleAbout,
+    /// Switch private mode on or off from the popup header.
+    TogglePrivateMode,
     BackToHistory,
     OpenAboutLink(&'static str),
     SettingsMaxHistoryChanged(String),
@@ -57,6 +59,8 @@ pub enum Message {
     SettingsMaxImageDimensionChanged(String),
     /// Record new clipboard images.
     SettingsCaptureImagesToggled(bool),
+    /// Record nothing until private mode is switched off.
+    SettingsPrivateModeToggled(bool),
     /// Paste selected entries into the previously focused app.
     SettingsPasteOnActionToggled(bool),
     /// Close the clipboard popup after an entry action.

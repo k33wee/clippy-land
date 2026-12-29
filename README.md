@@ -19,7 +19,9 @@ You might need to log out and back in to see the applet in the list of available
 
 Click the panel icon to open history. Select an entry to copy it and, by default,
 paste it into the active app. Use the pin to keep an entry, the eye to preview it,
-and the top-right gear to open Settings. You can also [set up a keyboard shortcut](#keyboard-shortcut).
+and the top-right gear to open Settings. The padlock next to the gear switches
+**Private mode**: while it is on, new clips are not added to the history.
+You can also [set up a keyboard shortcut](#keyboard-shortcut).
 
 ## Guides
 
@@ -33,10 +35,12 @@ and the top-right gear to open Settings. You can also [set up a keyboard shortcu
 - Remove individual entries from the history
 - About and Settings sit above a full-width search field; a small, right-aligned **Clear** action below search removes only unpinned entries
 - Pin important entries to the top of the history; pinned entries persist across app restarts (configurable pin limit)
+- **Private mode** pauses the history: switch it with the padlock in the popup header or in Settings, and nothing new is recorded until it is switched off. Existing entries stay available, the panel icon turns into a padlock, and the switch is remembered across restarts
 - In-popup **Settings** panel to adjust limits and apply them immediately:
   - max history entries
   - max pinned entries
   - whether to record new images (text-only history when disabled)
+  - whether to record new clips (private mode)
   - max image byte size
   - max image dimensions
   - paste into the active app after selection
@@ -129,6 +133,7 @@ Settings are validated before apply/save. Current allowed ranges are:
 - `max_history`: `30..=5000`
 - `max_pinned`: `0..=500` and must be `<= max_history`
 - `capture_images`: record new images (including local image files offered by the clipboard); disabling it skips image transfers/decoding and keeps existing history and pins. File URIs offered as text can still appear as text.
+- `private_mode`: record nothing; new clips are dropped until private mode is switched off, while existing history and pins are kept
 - `max_image_bytes`: `262144..=67108864`
 - `max_image_dimension_px`: `512..=16384`
 - `paste_on_action`: paste an activated entry with Ctrl+V, or Ctrl+Shift+V in recognized terminals
@@ -137,6 +142,7 @@ Settings are validated before apply/save. Current allowed ranges are:
 By default, Clippy Land starts with:
 
 - `capture_images = true`
+- `private_mode = false`
 - `paste_on_action = true`
 - `close_popup_on_action = true`
 - `max_history = 200`

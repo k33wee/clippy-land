@@ -122,8 +122,12 @@ fn reference_layout_has_top_navigation_full_width_search_and_a_separate_clear_st
             "header, search, Clear strip, list; no main footer"
         );
         let header = &content.children()[0];
-        assert_eq!(header.children().len(), 3, "About, spacer, Settings");
-        for index in [0, 2] {
+        assert_eq!(
+            header.children().len(),
+            4,
+            "About, spacer, private mode switch, Settings"
+        );
+        for index in [0, 2, 3] {
             let target = &header.children()[index];
             assert_eq!(target.bounds().size(), Size::new(32.0, 32.0));
             let mut icon = target;

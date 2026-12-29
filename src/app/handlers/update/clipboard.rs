@@ -20,6 +20,13 @@ pub(super) fn handle(
 ) -> Option<Task<cosmic::Action<Message>>> {
     match message {
         Message::ClipboardChanged(entry) => {
+            // Checked when the entry arrives rather than when its transfer
+            // started, so a copy that was still being read when private mode
+            // was switched on is left out as well.
+            if app.settings.private_mode {
+                return Some(Task::none());
+            }
+
             // A transfer started before the switch changed may still complete.
             if !app.settings.capture_images && matches!(entry, ClipboardEntry::Image { .. }) {
                 return Some(Task::none());

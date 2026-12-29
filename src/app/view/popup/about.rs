@@ -11,7 +11,7 @@ pub(super) fn about_panel() -> Element<'static, Message> {
     let identity = widget::column::Column::new()
         .spacing(8)
         .align_x(Alignment::Center)
-        .push(widget::icon(icons::panel_icon()).size(48))
+        .push(widget::icon(icons::panel_icon(false)).size(48))
         .push(widget::text::title3("Clippy Land"))
         .push(widget::text::caption(fl!(
             "about-caption",

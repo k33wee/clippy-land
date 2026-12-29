@@ -383,8 +383,52 @@ fn clipboard_flows_via_toggle_popup() {
     text_history_recopy_via_toggle_popup(&applet);
     image_history_recopy_via_toggle_popup(&applet);
     search_filters_the_history_before_activation(&applet);
+    private_mode_pauses_recording_until_switched_off(&applet);
 
     std::fs::remove_dir_all(&applet.directory).ok();
+}
+
+/// Time a clip gets to show up in the history before its absence counts.
+const RECORDING_GRACE: Duration = Duration::from_millis(800);
+
+fn private_mode_pauses_recording_until_switched_off(applet: &Applet) {
+    eprintln!("scenario: private mode pauses recording until switched off");
+    copy_text_and_wait(applet, "e2e-before-private");
+
+    applet.toggle();
+    wait_for_popup_open(applet);
+    applet.key("private");
+    wait_for(applet, "private mode to be reported", || {
+        applet.history().contains("private on")
+    });
+
+    copy_text("e2e-private-secret");
+    std::thread::sleep(RECORDING_GRACE);
+    assert!(
+        !applet.history().contains("e2e-private-secret"),
+        "a clip copied in private mode must not be recorded:\n{}",
+        applet.history()
+    );
+    assert!(
+        applet.history().contains("e2e-before-private"),
+        "private mode keeps the existing history:\n{}",
+        applet.history()
+    );
+
+    // The secret is still the current selection: leaving private mode must
+    // not record it; only the next copy is.
+    applet.key("private");
+    wait_for(applet, "private mode to be reported off", || {
+        applet.history().contains("private off")
+    });
+    assert!(!applet.history().contains("e2e-private-secret"));
+    copy_text_and_wait(applet, "e2e-after-private");
+    assert!(!applet.history().contains("e2e-private-secret"));
+
+    applet.key("escape");
+    wait_for(applet, "popup to close", || {
+        applet.history().contains("popup closed")
+    });
 }
 
 fn text_history_recopy_via_toggle_popup(applet: &Applet) {

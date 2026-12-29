@@ -5,7 +5,10 @@ mod overlay;
 mod settings;
 
 use super::row::{RowContent, RowRenderState, history_row};
-use super::style::{layer_popup_style, quiet_clear_button_class};
+use super::style::{
+    ControlTone, control_svg_style, header_icon_button_class, layer_popup_style,
+    quiet_clear_button_class,
+};
 use super::summary::{image_metadata, text_overlay_available};
 use crate::app::{AppModel, Message, icons};
 use crate::fl;
@@ -20,7 +23,7 @@ const HISTORY_VIEWPORT_HEIGHT: f32 = 420.0;
 pub(super) fn view(app: &AppModel) -> Element<'_, Message> {
     app.core
         .applet
-        .icon_button_from_handle(icons::panel_icon())
+        .icon_button_from_handle(icons::panel_icon(app.settings.private_mode))
         .on_press_down(Message::TogglePopup)
         .into()
 }
@@ -116,14 +119,19 @@ pub(super) fn view_window(app: &AppModel, id: Id) -> Element<'_, Message> {
     } else {
         // The header, search, and separate Clear strip retain their geometry
         // while controls initialize or a query/preview hides the Clear action.
-        content = content.push(history_header(app.popup_controls_ready)).push(
-            widget::search_input(fl!("search-placeholder"), &app.search_query)
-                .style(cosmic::theme::TextInput::Default)
-                .padding([4, 8])
-                .on_input(Message::SearchChanged)
-                .on_clear(Message::SearchChanged(String::new()))
-                .width(Length::Fill),
-        );
+        content = content
+            .push(history_header(
+                app.popup_controls_ready,
+                app.settings.private_mode,
+            ))
+            .push(
+                widget::search_input(fl!("search-placeholder"), &app.search_query)
+                    .style(cosmic::theme::TextInput::Default)
+                    .padding([4, 8])
+                    .on_input(Message::SearchChanged)
+                    .on_clear(Message::SearchChanged(String::new()))
+                    .width(Length::Fill),
+            );
         let mut clear_strip = widget::row::Row::new()
             .height(28)
             .align_y(Alignment::Center)
@@ -172,7 +180,12 @@ pub(super) fn view_window(app: &AppModel, id: Id) -> Element<'_, Message> {
                 .clip(true)
                 .into()
         } else {
-            history_scrollable_area(app, &visible, &mut visible_image_count)
+            history_scrollable_area(
+                app,
+                &visible,
+                &mut visible_image_count,
+                app.settings.private_mode,
+            )
         };
         content = content.push(history_area);
     }
@@ -220,9 +233,10 @@ pub(super) fn view_window(app: &AppModel, id: Id) -> Element<'_, Message> {
     }
 }
 
-/// Footer with the About and Settings buttons; `ready` is false until the
-/// popup has actually opened, in which case a placeholder keeps the height.
-fn history_header(ready: bool) -> Element<'static, Message> {
+/// Header with About, the private mode switch, and Settings; `ready` is false
+/// until the popup has actually opened, in which case a placeholder keeps the
+/// height. About and Settings stay on top, where keyboard users reach them.
+fn history_header(ready: bool, private_mode: bool) -> Element<'static, Message> {
     if !ready {
         return widget::space().height(32).width(Length::Fill).into();
     }
@@ -241,6 +255,7 @@ fn history_header(ready: bool) -> Element<'static, Message> {
             widget::tooltip::Position::Bottom,
         ))
         .push(widget::space().width(Length::Fill))
+        .push(private_mode_switch(private_mode))
         .push(widget::tooltip(
             widget::button::icon(icons::named_symbolic_icon("preferences-system-symbolic"))
                 .icon_size(14)
@@ -254,22 +269,66 @@ fn history_header(ready: bool) -> Element<'static, Message> {
         .into()
 }
 
+/// Private mode switch; the padlock takes the accent color while nothing is
+/// being recorded.
+fn private_mode_switch(private_mode: bool) -> Element<'static, Message> {
+    let tone = if private_mode {
+        ControlTone::Accent
+    } else {
+        ControlTone::Neutral
+    };
+    widget::tooltip(
+        widget::button::custom(
+            widget::icon(icons::private_icon())
+                .class(control_svg_style(tone))
+                .size(14),
+        )
+        .width(32)
+        .height(32)
+        .padding(9)
+        .class(header_icon_button_class())
+        .on_press(Message::TogglePrivateMode),
+        widget::text(if private_mode {
+            fl!("private-mode-on")
+        } else {
+            fl!("private-mode")
+        }),
+        widget::tooltip::Position::Bottom,
+    )
+    .into()
+}
+
 /// Placeholder shown instead of the list: `searching` selects the "no
-/// results" wording, and `is_layer` the larger layout of the shortcut popup.
-fn empty_history_state(searching: bool, is_layer: bool) -> Element<'static, Message> {
+/// results" wording, `private` explains why nothing new arrives, and
+/// `is_layer` the larger layout of the shortcut popup.
+fn empty_history_state(
+    searching: bool,
+    is_layer: bool,
+    private: bool,
+) -> Element<'static, Message> {
     let (icon, title, hint) = if searching {
         (
-            "system-search-symbolic",
+            icons::named_symbolic_icon("system-search-symbolic"),
             fl!("no-results"),
             fl!("no-results-hint"),
         )
+    } else if private {
+        (
+            icons::private_icon(),
+            fl!("private-mode-empty"),
+            fl!("private-mode-empty-hint"),
+        )
     } else {
-        ("edit-paste-symbolic", fl!("empty"), fl!("empty-hint"))
+        (
+            icons::named_symbolic_icon("edit-paste-symbolic"),
+            fl!("empty"),
+            fl!("empty-hint"),
+        )
     };
     let status = widget::column::Column::new()
         .spacing(12)
         .align_x(Alignment::Center)
-        .push(widget::icon(icons::named_symbolic_icon(icon)).size(40))
+        .push(widget::icon(icon).size(40))
         .push(widget::text::heading(title).align_x(Alignment::Center))
         .push(
             widget::text::body(hint)
@@ -293,6 +352,7 @@ fn history_scrollable_area<'a>(
     app: &'a AppModel,
     visible: &[usize],
     image_count: &mut usize,
+    private: bool,
 ) -> Element<'a, Message> {
     let is_layer = app.popup_surface == Some(crate::app::model::PopupSurface::LayerSurface);
     let height = if is_layer {
@@ -301,7 +361,7 @@ fn history_scrollable_area<'a>(
         Length::Fixed(HISTORY_VIEWPORT_HEIGHT)
     };
     if visible.is_empty() {
-        return empty_history_state(!app.history.is_empty(), is_layer);
+        return empty_history_state(!app.history.is_empty(), is_layer, private);
     }
     let mut rows = widget::column::Column::new().spacing(0);
     let pinned_count = app.history.iter().filter(|item| item.pinned).count();

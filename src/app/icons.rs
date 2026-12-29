@@ -8,6 +8,10 @@ use std::sync::LazyLock;
 static PANEL_ICON: LazyLock<widget::icon::Handle> = LazyLock::new(|| {
     widget::icon::from_svg_bytes(&include_bytes!("../../resources/icon.svg")[..]).symbolic(true)
 });
+static PRIVATE_ICON: LazyLock<widget::icon::Handle> = LazyLock::new(|| {
+    widget::icon::from_svg_bytes(&include_bytes!("../../resources/private-symbolic.svg")[..])
+        .symbolic(true)
+});
 static PREVIEW_ICON: LazyLock<widget::icon::Handle> = LazyLock::new(|| {
     widget::icon::from_svg_bytes(&include_bytes!("../../resources/preview-symbolic.svg")[..])
         .symbolic(true)
@@ -38,9 +42,19 @@ pub fn named_symbolic_icon(name: &str) -> widget::icon::Handle {
     }
 }
 
-/// Monochrome indicator shown in the panel.
-pub fn panel_icon() -> widget::icon::Handle {
-    PANEL_ICON.clone()
+/// Monochrome indicator shown in the panel: a padlock while private mode
+/// is on, so the paused state is visible without opening the popup.
+pub fn panel_icon(private_mode: bool) -> widget::icon::Handle {
+    if private_mode {
+        PRIVATE_ICON.clone()
+    } else {
+        PANEL_ICON.clone()
+    }
+}
+
+/// Glyph of the private mode switch in the popup header.
+pub fn private_icon() -> widget::icon::Handle {
+    PRIVATE_ICON.clone()
 }
 
 /// Icon of the row action that opens a preview.
@@ -67,6 +81,7 @@ pub fn pin_icon_pinned() -> widget::icon::Handle {
 pub fn prewarm_popup_icons() {
     let _ = PANEL_ICON.clone();
     let _ = PREVIEW_ICON.clone();
+    let _ = PRIVATE_ICON.clone();
     let _ = SETTINGS_ICON.clone();
     let _ = CLOSE_ICON.clone();
     let _ = SEARCH_ICON.clone();
@@ -80,9 +95,24 @@ mod tests {
 
     #[test]
     fn bundled_indicators_are_always_recolorable_svgs() {
-        for icon in [panel_icon(), preview_icon()] {
+        for icon in [panel_icon(false), preview_icon()] {
             assert!(icon.symbolic);
             assert!(matches!(icon.data, widget::icon::Data::Svg(_)));
         }
+    }
+
+    #[test]
+    fn private_mode_swaps_the_panel_indicator_for_the_bundled_padlock() {
+        let private = panel_icon(true);
+        assert!(private.symbolic);
+        assert!(matches!(private.data, widget::icon::Data::Svg(_)));
+        let digest = |handle: &widget::icon::Handle| {
+            use std::hash::Hasher;
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            std::hash::Hash::hash(handle, &mut hasher);
+            hasher.finish()
+        };
+        assert_eq!(digest(&panel_icon(true)), digest(&private_icon()));
+        assert_ne!(digest(&panel_icon(false)), digest(&private_icon()));
     }
 }

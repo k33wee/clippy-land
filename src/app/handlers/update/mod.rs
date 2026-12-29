@@ -101,6 +101,12 @@ fn history_summary(app: &AppModel) -> String {
         "closed"
     };
     let _ = writeln!(summary, "popup {popup}");
+    let private = if app.settings.private_mode {
+        "on"
+    } else {
+        "off"
+    };
+    let _ = writeln!(summary, "private {private}");
     match app.hovered_index {
         Some(index) => {
             let _ = writeln!(summary, "hover {index}");
