@@ -99,7 +99,7 @@ fn text_and_image_rows_share_one_compact_height() {
 }
 
 #[test]
-fn rows_without_a_preview_end_with_a_dimmed_eye_that_does_nothing() {
+fn rows_without_a_preview_end_with_a_slashed_eye_that_does_nothing() {
     use crate::app::Message;
     use cosmic::iced::advanced::{Layout, Shell, clipboard};
     use cosmic::iced::{Event, Point, Rectangle, mouse};
@@ -115,7 +115,7 @@ fn rows_without_a_preview_end_with_a_dimmed_eye_that_does_nothing() {
     );
     let row = popup_content(&node);
     let rail = &row.children()[1].children()[0];
-    // Pin on top, delete right below it, the dimmed eye last.
+    // Pin on top, delete right below it, the slashed eye last.
     let slots: Vec<_> = rail.children().iter().map(|slot| slot.bounds()).collect();
     assert_eq!(slots.len(), 3);
     assert!(slots[1].center_y() > slots[0].center_y() && slots[2].center_y() > slots[1].center_y());
@@ -154,7 +154,7 @@ fn rows_without_a_preview_end_with_a_dimmed_eye_that_does_nothing() {
             message,
             Message::OpenPreview(_) | Message::RemoveHistory(_) | Message::TogglePin(_)
         )),
-        "the dimmed eye must not activate: {messages:?}"
+        "the slashed eye must not activate: {messages:?}"
     );
 
     let delete = Point::new(

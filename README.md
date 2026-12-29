@@ -49,7 +49,7 @@ You can also [set up a keyboard shortcut](#keyboard-shortcut).
 - One card per entry, with a little space between entries and a wider gap after the pinned ones:
   - every row has the same compact height, text or image, so about six entries fit in the list; a text row shows two lines of its excerpt and never changes height on hover or keyboard focus
   - URL styling remains copy-on-selection, and the eye button opens the full-text preview
-  - each row keeps pin, preview, and delete in a rail on the right, top to bottom in that order so delete is never next to pin; on rows with nothing to preview, delete moves up and a dimmed eye that cannot be activated takes the last place
+  - each row keeps pin, preview, and delete in a rail on the right, top to bottom in that order so delete is never next to pin; on rows with nothing to preview, delete moves up and a dimmed, slashed eye that cannot be activated takes the last place
   - image rows are as tall as text rows, with contain-fit thumbnails; original dimensions appear in an image badge on hover or keyboard focus, with format and file size in its tooltip
   - image rows have an eye button for a larger, contain-fit preview, decoded on demand with bounded memory
   - empty history and unmatched searches show a centered status and a helpful hint

@@ -16,6 +16,12 @@ static PREVIEW_ICON: LazyLock<widget::icon::Handle> = LazyLock::new(|| {
     widget::icon::from_svg_bytes(&include_bytes!("../../resources/preview-symbolic.svg")[..])
         .symbolic(true)
 });
+static PREVIEW_UNAVAILABLE_ICON: LazyLock<widget::icon::Handle> = LazyLock::new(|| {
+    widget::icon::from_svg_bytes(
+        &include_bytes!("../../resources/preview-unavailable-symbolic.svg")[..],
+    )
+    .symbolic(true)
+});
 static REMOVE_ICON: LazyLock<widget::icon::Handle> =
     LazyLock::new(|| symbolic_icon("edit-delete-symbolic"));
 static PIN_ICON: LazyLock<widget::icon::Handle> = LazyLock::new(|| symbolic_icon("pin-symbolic"));
@@ -62,6 +68,12 @@ pub fn preview_icon() -> widget::icon::Handle {
     PREVIEW_ICON.clone()
 }
 
+/// Icon of the preview slot of a row that has nothing to preview: the eye
+/// with a slash, so it does not read as the preview button.
+pub fn preview_unavailable_icon() -> widget::icon::Handle {
+    PREVIEW_UNAVAILABLE_ICON.clone()
+}
+
 /// Icon of the row action that deletes an entry.
 pub fn remove_icon() -> widget::icon::Handle {
     REMOVE_ICON.clone()
@@ -81,6 +93,7 @@ pub fn pin_icon_pinned() -> widget::icon::Handle {
 pub fn prewarm_popup_icons() {
     let _ = PANEL_ICON.clone();
     let _ = PREVIEW_ICON.clone();
+    let _ = PREVIEW_UNAVAILABLE_ICON.clone();
     let _ = PRIVATE_ICON.clone();
     let _ = SETTINGS_ICON.clone();
     let _ = CLOSE_ICON.clone();
@@ -95,10 +108,28 @@ mod tests {
 
     #[test]
     fn bundled_indicators_are_always_recolorable_svgs() {
-        for icon in [panel_icon(false), preview_icon()] {
+        for icon in [
+            panel_icon(false),
+            preview_icon(),
+            preview_unavailable_icon(),
+        ] {
             assert!(icon.symbolic);
             assert!(matches!(icon.data, widget::icon::Data::Svg(_)));
         }
+    }
+
+    #[test]
+    fn rows_without_a_preview_get_a_different_glyph_than_the_preview_button() {
+        use std::hash::Hasher;
+        let digest = |handle: &widget::icon::Handle| {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            std::hash::Hash::hash(handle, &mut hasher);
+            hasher.finish()
+        };
+        let unavailable = preview_unavailable_icon();
+        assert!(unavailable.symbolic);
+        assert!(matches!(unavailable.data, widget::icon::Data::Svg(_)));
+        assert_ne!(digest(&preview_icon()), digest(&unavailable));
     }
 
     #[test]

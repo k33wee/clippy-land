@@ -25,7 +25,7 @@ const ACTION_RAIL_WIDTH: f32 = 36.0;
 
 /// Row actions in a rail beside the entry. With a preview they read pin,
 /// preview, delete from top to bottom, so delete is never next to pin.
-/// Without one, delete moves up and a dimmed eye that cannot be activated
+/// Without one, delete moves up and a slashed eye that cannot be activated
 /// takes the last place.
 pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
     let pin_active = state.row_keyboard_focus == Some(FocusPart::Pin)
@@ -62,12 +62,12 @@ pub(super) fn row_actions(state: &RowRenderState) -> Element<'static, Message> {
         .into()
 }
 
-/// The preview slot of a row that has nothing to preview: the same glyph,
-/// dimmed, with no action.
+/// The preview slot of a row that has nothing to preview: an eye with a
+/// slash, dimmed, with no action.
 fn unavailable_preview() -> Element<'static, Message> {
     widget::tooltip(
         widget::container(
-            widget::icon(icons::preview_icon())
+            widget::icon(icons::preview_unavailable_icon())
                 .class(dimmed_svg_style())
                 .size(ACTION_ICON_SIZE),
         )
