@@ -31,18 +31,9 @@ jobs:
 
       - name: Resolve the commits to check
         id: range
+        # Always "FROM TO", never an empty endpoint (see the script).
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            from="$(jq -r .pull_request.base.sha "$GITHUB_EVENT_PATH")"
-            to="$(jq -r .pull_request.head.sha "$GITHUB_EVENT_PATH")"
-          else
-            from="$GITHUB_EVENT_BEFORE"
-            to="$GITHUB_EVENT_AFTER"
-            # A new branch has no "before": start where it leaves main.
-            if [[ "$from" =~ ^0+$ ]]; then
-              from="$(git merge-base origin/main "$to")"
-            fi
-          fi
+          read -r from to < <(bash scripts/resolve-commit-range.sh)
           echo "from=$from" >> "$GITHUB_OUTPUT"
           echo "to=$to" >> "$GITHUB_OUTPUT"
 
