@@ -69,7 +69,7 @@ You can also [set up a keyboard shortcut](#keyboard-shortcut).
 <summary>More screenshots</summary>
 
 Screenshots use Clippy and feature descriptions as sample clipboard entries.
-Colors follow your COSMIC theme. These captures use the local cosmic-panel blur fix currently being tested.
+Colors follow your COSMIC theme. They are captured at the popup's own 360 px width with the compact rows, over a plain desktop. These captures use the local cosmic-panel blur fix currently being tested.
 
 | Settings | Image preview |
 | --- | --- |
