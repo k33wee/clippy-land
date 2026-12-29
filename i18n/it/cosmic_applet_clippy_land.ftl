@@ -18,6 +18,7 @@ about-caption = { $version } · k33wee
 about-source = Codice sorgente
 about-issues = Segnala un problema
 preview = Anteprima
+preview-unavailable = Niente da visualizzare in anteprima
 close-preview = Chiudi l'anteprima
 text-preview = Anteprima del testo
 image-preview = Anteprima dell'immagine

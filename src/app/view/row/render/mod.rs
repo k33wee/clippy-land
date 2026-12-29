@@ -4,8 +4,8 @@ mod content;
 use super::super::style::{
     highlight_history_target, pressed_entry_button_style, transparent_entry_button_style,
 };
+use super::ROW_HEIGHT;
 use super::state::RowRenderState;
-use super::{IMAGE_ROW_HEIGHT, TEXT_ROW_HEIGHT};
 use crate::app::Message;
 use crate::app::model::FocusPart;
 use cosmic::iced::core::widget::Id;
@@ -19,14 +19,7 @@ pub(in crate::app) fn row_id(idx: usize) -> Id {
 }
 
 pub(in crate::app) fn history_row(state: RowRenderState) -> Element<'static, Message> {
-    let is_image = matches!(state.content, super::RowContent::Image { .. });
-    // Both kinds of row are tall enough for the three-button rail; text rows
-    // show up to three lines, image rows keep the reference height.
-    let height = Length::Fixed(if is_image {
-        IMAGE_ROW_HEIGHT
-    } else {
-        TEXT_ROW_HEIGHT
-    });
+    let height = Length::Fixed(ROW_HEIGHT);
 
     let label = content::row_label(
         &state,
@@ -43,7 +36,7 @@ pub(in crate::app) fn history_row(state: RowRenderState) -> Element<'static, Mes
         .on_press(Message::CopyFromHistory(state.idx))
         .width(Length::Fill)
         .height(height)
-        .padding([8, 12]);
+        .padding([4, 12]);
 
     let entry_active = state.row_keyboard_focus == Some(FocusPart::Entry)
         || state.hovered_focus == Some(FocusPart::Entry);

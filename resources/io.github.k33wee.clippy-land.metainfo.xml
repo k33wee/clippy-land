@@ -48,8 +48,8 @@
       </li>
       <li xml:lang="pl">W ustawieniach wyskakującego okna można dostosować limity: maksymalnych liczby pozycji w historii, przypiętych pozycji, bitów obrazów i ich wymiarów</li>
       <li>
-        One card per entry with pin, preview, and delete in a rail on the right, in that order;
-        text rows show three lines in a slightly shorter row than images, and no row changes height on hover.
+        One compact card per entry, text or image, with pin, preview, and delete in a rail on the right in that order;
+        rows with nothing to preview end with a dimmed eye instead, and no row changes height on hover.
       </li>
       <li xml:lang="pl">Inteligentnie dostosowuje się do wielkości apletu tekst i obrazy. Tekst po naciśnięciu ikony lupy pokazuje się w całości, a obrazy zawsze są dostępne w podobnym miejscu.</li>
       <li>

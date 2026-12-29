@@ -81,6 +81,18 @@ pub(super) fn container_on_svg_style() -> cosmic::theme::Svg {
     }))
 }
 
+/// SVG recoloring for an action a row does not offer: the foreground color,
+/// dimmed, so the glyph is seen but does not read as a button.
+#[must_use]
+pub(super) fn dimmed_svg_style() -> cosmic::theme::Svg {
+    cosmic::theme::Svg::Custom(Rc::new(|theme| cosmic::iced::widget::svg::Style {
+        color: Some(Color {
+            a: 0.35,
+            ..theme.current_container().component.on.into()
+        }),
+    }))
+}
+
 /// SVG recoloring that follows the theme accent.
 #[must_use]
 pub(super) fn accent_svg_style() -> cosmic::theme::Svg {

@@ -1,11 +1,9 @@
 mod render;
 mod state;
 
-/// Height of a text row: three lines of excerpt, or the three-button rail
-/// beside them, whichever is taller.
-pub(in crate::app) const TEXT_ROW_HEIGHT: f32 = 98.0;
-/// Height of an image row: the fixed thumbnail height plus its padding.
-pub(in crate::app) const IMAGE_ROW_HEIGHT: f32 = 112.0;
+/// Height of every row, text or image: the three-button rail plus padding.
+pub(in crate::app) const ROW_HEIGHT: f32 = 76.0;
+
 /// Space between two history cards.
 pub(in crate::app) const ROW_GAP: f32 = 4.0;
 /// Extra space between the pinned entries and the rest of the history.

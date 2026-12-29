@@ -12,7 +12,7 @@ use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget;
 
-const IMAGE_PREVIEW_HEIGHT: f32 = 96.0;
+const IMAGE_PREVIEW_HEIGHT: f32 = 68.0;
 
 /// Text or image caption of a row; `show_metadata` adds the image metadata
 /// line (used when the row is expanded by hover or keyboard focus).
@@ -38,13 +38,13 @@ pub(super) fn row_label(state: &RowRenderState, show_metadata: bool) -> Element<
                         21.0.into(),
                     ))
                     .width(Length::Fill)
-                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(3)))
+                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(2)))
                     .into()
             } else {
                 widget::text::body(expanded_summary.clone())
                     .font(cosmic::font::semibold())
                     .width(Length::Fill)
-                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(3)))
+                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(2)))
                     .into()
             };
             widget::container(text)

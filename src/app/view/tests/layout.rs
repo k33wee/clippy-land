@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::model::{FocusPart, PopupSurface};
-use crate::app::view::row::{IMAGE_ROW_HEIGHT, TEXT_ROW_HEIGHT, history_row};
+use crate::app::view::row::{ROW_HEIGHT, history_row};
 use cosmic::iced::advanced::{layout, widget::Tree};
 use cosmic::iced::{Font, Size, window::Id};
 use cosmic::prelude::*;
@@ -80,32 +80,96 @@ fn offset(point: cosmic::iced::Point) -> cosmic::iced::Vector {
 }
 
 #[test]
-fn text_rows_share_one_height_and_images_keep_theirs() {
+fn text_and_image_rows_share_one_compact_height() {
     let mut app = AppModel::default();
     push_text(&mut app, "Short text");
-    push_text(
-        &mut app,
-        "Two lines of text that do not fit on a single line at this width",
-    );
     push_text(&mut app, &"Long Unicode text 日本語 🦀 ".repeat(20));
     push_image(&mut app, "image/png");
 
     for width in [240.0, 328.0, 520.0] {
-        for idx in 0..3 {
+        for idx in 0..app.history.len() {
             let node = layout_element(
                 history_row(RowRenderState::from_app(&app, idx, &app.history[idx])),
                 width,
                 400.0,
             );
-            assert_eq!(node.bounds().height, TEXT_ROW_HEIGHT, "{width}: {idx}");
+            assert_eq!(node.bounds().height, ROW_HEIGHT, "{width}: {idx}");
         }
-        let node = layout_element(
-            history_row(RowRenderState::from_app(&app, 3, &app.history[3])),
-            width,
-            400.0,
-        );
-        assert_eq!(node.bounds().height, IMAGE_ROW_HEIGHT, "{width}");
     }
+}
+
+#[test]
+fn rows_without_a_preview_end_with_a_dimmed_eye_that_does_nothing() {
+    use crate::app::Message;
+    use cosmic::iced::advanced::{Layout, Shell, clipboard};
+    use cosmic::iced::{Event, Point, Rectangle, mouse};
+    let mut app = AppModel::default();
+    push_text(&mut app, "short");
+    let mut element = history_row(RowRenderState::from_app(&app, 0, &app.history[0]));
+    let renderer = cosmic::Renderer::new(Font::default(), 14.0.into());
+    let mut tree = Tree::new(element.as_widget());
+    let node = element.as_widget_mut().layout(
+        &mut tree,
+        &renderer,
+        &layout::Limits::new(Size::ZERO, Size::new(328.0, 76.0)),
+    );
+    let row = popup_content(&node);
+    let rail = &row.children()[1].children()[0];
+    // Pin on top, delete right below it, the dimmed eye last.
+    let slots: Vec<_> = rail.children().iter().map(|slot| slot.bounds()).collect();
+    assert_eq!(slots.len(), 3);
+    assert!(slots[1].center_y() > slots[0].center_y() && slots[2].center_y() > slots[1].center_y());
+    assert!((slots[0].center_x() - slots[2].center_x()).abs() < 0.5);
+
+    let origin = row.children()[1].bounds().position();
+    let click = |element: &mut Element<'_, Message>,
+                 tree: &mut Tree,
+                 node: &layout::Node,
+                 at: Point,
+                 messages: &mut Vec<Message>| {
+        for event in [
+            mouse::Event::ButtonPressed(mouse::Button::Left),
+            mouse::Event::ButtonReleased(mouse::Button::Left),
+        ] {
+            element.as_widget_mut().update(
+                tree,
+                &Event::Mouse(event),
+                Layout::new(node),
+                mouse::Cursor::Available(at),
+                &renderer,
+                &mut clipboard::Null,
+                &mut Shell::new(messages),
+                &Rectangle::with_size(Size::new(328.0, 76.0)),
+            );
+        }
+    };
+    let eye = Point::new(
+        origin.x + rail.bounds().x + slots[2].center_x(),
+        origin.y + rail.bounds().y + slots[2].center_y(),
+    );
+    let mut messages = Vec::new();
+    click(&mut element, &mut tree, &node, eye, &mut messages);
+    assert!(
+        !messages.iter().any(|message| matches!(
+            message,
+            Message::OpenPreview(_) | Message::RemoveHistory(_) | Message::TogglePin(_)
+        )),
+        "the dimmed eye must not activate: {messages:?}"
+    );
+
+    let delete = Point::new(
+        origin.x + rail.bounds().x + slots[1].center_x(),
+        origin.y + rail.bounds().y + slots[1].center_y(),
+    );
+    let mut messages = Vec::new();
+    click(&mut element, &mut tree, &node, delete, &mut messages);
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|message| matches!(message, Message::RemoveHistory(0)))
+            .count(),
+        1
+    );
 }
 
 #[test]

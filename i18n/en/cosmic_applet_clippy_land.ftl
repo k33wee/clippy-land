@@ -18,6 +18,7 @@ about-source = Source code
 about-issues = Report an issue
 about-caption = { $version } · k33wee
 preview = Preview
+preview-unavailable = Nothing to preview
 close-preview = Close preview
 text-preview = Text preview
 image-preview = Image preview

@@ -46,10 +46,10 @@ You can also [set up a keyboard shortcut](#keyboard-shortcut).
   - paste into the active app after selection
   - close the popup after selection
 - One card per entry, with a little space between entries and a wider gap after the pinned ones:
-  - a text row shows up to three lines of its excerpt in a fixed, slightly shorter row than images, and never changes height on hover or keyboard focus
+  - every row has the same compact height, text or image, so about six entries fit in the list; a text row shows two lines of its excerpt and never changes height on hover or keyboard focus
   - URL styling remains copy-on-selection, and the eye button opens the full-text preview
-  - each row keeps pin, preview, and delete in a rail on the right, top to bottom in that order so delete is never next to pin; rows without a preview reserve that slot so every button is in the same place on every row
-  - image rows keep a fixed height with contain-fit thumbnails; original dimensions appear in an image badge on hover or keyboard focus, with format and file size in its tooltip
+  - each row keeps pin, preview, and delete in a rail on the right, top to bottom in that order so delete is never next to pin; on rows with nothing to preview, delete moves up and a dimmed eye that cannot be activated takes the last place
+  - image rows are as tall as text rows, with contain-fit thumbnails; original dimensions appear in an image badge on hover or keyboard focus, with format and file size in its tooltip
   - image rows have an eye button for a larger, contain-fit preview, decoded on demand with bounded memory
   - empty history and unmatched searches show a centered status and a helpful hint
 - Move between entries with keyboard ( **up/down** or **k/j** to navigate rows; **left/right** or **h/l** to move between the entry and its row actions: copy, pin, preview (when available), delete)
