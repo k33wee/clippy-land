@@ -3,9 +3,9 @@
 use super::shared::{prune_thumbnail_handles, row_has_preview};
 use crate::app::model::FocusPart;
 use crate::app::view::filtered_indices;
-use crate::app::{AppModel, Message, pinned_history};
+use crate::app::{AppModel, Message};
 
-use super::super::{history, scroll};
+use super::super::{history, persistence, scroll};
 use cosmic::prelude::*;
 
 /// Handles pointer and keyboard navigation of the history; returns `None`
@@ -105,6 +105,8 @@ pub(super) fn handle(
         Message::MoveFocusLeft => Some(move_focus(app, false)),
         Message::MoveFocusRight => Some(move_focus(app, true)),
         Message::ActivateSelection => {
+            // Started by the pin and remove actions below; a dropped task never runs.
+            let mut save = Task::none();
             if let Some((idx, part)) = app.keyboard_focus {
                 match part {
                     FocusPart::Entry => {
@@ -117,24 +119,22 @@ pub(super) fn handle(
                     }
                     FocusPart::Pin => {
                         if history::toggle_pin(&mut app.history, idx, &app.settings) {
-                            pinned_history::save(&app.history);
+                            save = persistence::history_changed(app);
                         }
                         app.recompute_filtered_indices();
                     }
                     FocusPart::Remove => {
-                        let removed_pinned =
-                            app.history.remove(idx).is_some_and(|item| item.pinned);
+                        if app.history.remove(idx).is_some() {
+                            save = persistence::history_changed(app);
+                        }
                         prune_thumbnail_handles(app);
                         app.recompute_filtered_indices();
-                        if removed_pinned {
-                            pinned_history::save(&app.history);
-                        }
                     }
                 }
             } else if let Some(idx) = app.hovered_index {
                 return Some(activate_entry(app, idx));
             }
-            Some(Task::none())
+            Some(save)
         }
         Message::EscapePressed => {
             if app.preview_is_open() {

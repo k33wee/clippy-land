@@ -34,11 +34,12 @@ You can also [set up a keyboard shortcut](#keyboard-shortcut).
 - Copy an entry with a single click or Enter, optionally paste it into the previously focused app, and auto-close the popup
 - Remove individual entries from the history
 - About and Settings sit on top, above a search field that shares its row with a small **Clear** action removing only unpinned entries
-- Pin important entries to the top of the history; pinned entries persist across app restarts (configurable pin limit)
+- Pin important entries to the top of the history (configurable pin limit); pinned entries always survive app restarts and reboots, and the rest of the history does too while **Keep history between restarts** is on
 - **Private mode** pauses the history: switch it with the padlock in the popup header or in Settings, and nothing new is recorded until it is switched off. Existing entries stay available, the panel icon turns into a padlock, and the switch is remembered across restarts
 - In-popup **Settings** panel to adjust limits and apply them immediately:
   - max history entries
   - max pinned entries
+  - whether to save the whole history between restarts, or only pinned entries
   - whether to record new images (text-only history when disabled)
   - whether to record new clips (private mode)
   - max image byte size
@@ -134,6 +135,7 @@ Settings are validated before apply/save. Current allowed ranges are:
 
 - `max_history`: `30..=5000`
 - `max_pinned`: `0..=500` and must be `<= max_history`
+- `persist_history`: save the whole history and restore it on the next start; off, only pinned entries are saved
 - `capture_images`: record new images (including local image files offered by the clipboard); disabling it skips image transfers/decoding and keeps existing history and pins. File URIs offered as text can still appear as text.
 - `private_mode`: record nothing; new clips are dropped until private mode is switched off, while existing history and pins are kept
 - `max_image_bytes`: `262144..=67108864`
@@ -145,6 +147,7 @@ By default, Clippy Land starts with:
 
 - `capture_images = true`
 - `private_mode = false`
+- `persist_history = true`
 - `paste_on_action = true`
 - `close_popup_on_action = true`
 - `max_history = 200`
@@ -158,7 +161,7 @@ Auto-paste uses Ctrl+V for normal apps and Ctrl+Shift+V for recognized terminals
 
 Auto-paste requires the compositor to expose the `zwp_virtual_keyboard_v1` Wayland protocol. If virtual-keyboard access is unavailable, Clippy Land still copies the entry and closes the popup, but does not inject a paste shortcut. COSMIC restricts this protocol on ordinary sandbox connections, but permits the privileged connection granted to panel applets. The grant is applet-level access, not a per-protocol permission dialog; no additional broad filesystem permission is needed. Without it, Flatpak installations retain the copy-only fallback.
 
-Pinned clipboard entries are stored separately as app state so they survive app restarts and reboots. Only pinned entries are persisted; unpinned clipboard history remains runtime-only. Text pins are saved in a small TOML manifest, while pinned images store metadata in the manifest and image/thumbnail blobs beside it. By default, pinned history is stored at `$XDG_STATE_HOME/clippy-land/pinned-history.toml` or `~/.local/state/clippy-land/pinned-history.toml`, and can be overridden with `CLIPPY_LAND_PINNED_HISTORY`.
+The history is stored as app state so it survives app restarts and reboots: pinned entries always, and the other entries while `persist_history` is on. Text entries are saved in a small TOML manifest, while images store metadata in the manifest and their bytes and thumbnails as blobs beside it, named by content so each is written once. The manifest is rewritten in the background after a change, at most one write at a time and never on a timer, so an idle applet does no work for it; the file and its blobs are readable by the owner only. Clips copied while private mode is on are never saved. By default, the history is stored at `$XDG_STATE_HOME/clippy-land/history.toml` or `~/.local/state/clippy-land/history.toml`; `CLIPPY_LAND_HISTORY` overrides the path, and `CLIPPY_LAND_PINNED_HISTORY` (the name from versions that saved pins only) still works. A `pinned-history.toml` left by an older version is read once and replaced by the first save.
 
 The **Clear History** action removes only unpinned entries. To remove a pinned entry, unpin it or delete that entry directly.
 

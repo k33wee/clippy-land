@@ -230,3 +230,22 @@ fn behavior_toggles_still_update_and_persist_immediately() {
         assert!(persisted.contains("paste_on_action = false"));
     });
 }
+
+#[test]
+fn persist_history_toggle_and_apply_save_immediately_and_schedule_a_save() {
+    with_temporary_config(|path| {
+        let mut app = AppModel::default();
+        assert!(app.settings.persist_history);
+
+        dispatch(&mut app, Message::SettingsPersistHistoryToggled(false));
+        assert!(!app.settings.persist_history);
+        assert!(!AppSettings::load_from_path(path).persist_history);
+        // Unpinned entries are left out of the saved history from now on.
+        assert_eq!(app.history_save_in_flight, Some(1));
+
+        dispatch(&mut app, Message::ToggleSettingsPanel);
+        dispatch(&mut app, Message::ApplySettings);
+        assert!(!app.settings.persist_history);
+        assert_eq!(app.history_revision, 2);
+    });
+}

@@ -1,8 +1,8 @@
 mod handlers;
+mod history_store;
 mod icons;
 mod messages;
 mod model;
-mod pinned_history;
 mod surfaces;
 mod view;
 
@@ -136,12 +136,17 @@ impl cosmic::Application for AppModel {
         };
 
         let stage_started = Instant::now();
-        app.history = pinned_history::load(&app.settings);
-        init_timing_log(
-            "pinned history loaded",
-            init_started,
-            stage_started.elapsed(),
-        );
+        let loaded = history_store::load(&app.settings);
+        app.history = loaded.history;
+        app.legacy_history = loaded.pinned_only_manifest;
+        // The pins of the manifest come back within the limits, but the
+        // settings may have changed since it was saved.
+        let before = history_fingerprint(&app.history);
+        handlers::reconcile_history(&mut app);
+        if loaded.unsaved || history_fingerprint(&app.history) != before {
+            app.history_revision = 1;
+        }
+        init_timing_log("history loaded", init_started, stage_started.elapsed());
 
         let stage_started = Instant::now();
         icons::prewarm_popup_icons();
@@ -167,13 +172,14 @@ impl cosmic::Application for AppModel {
             stage_started.elapsed(),
         );
 
+        let save = handlers::save_history_if_due(&mut app);
         if flags.open_popup_on_start {
             app.begin_popup_open_trace("startup");
             let task = surfaces::open_layer_surface_popup(&mut app);
 
-            (app, task)
+            (app, task.chain(save))
         } else {
-            (app, Task::none())
+            (app, save)
         }
     }
 
@@ -202,6 +208,15 @@ impl cosmic::Application for AppModel {
     fn style(&self) -> Option<cosmic::iced::theme::Style> {
         Some(cosmic::applet::style())
     }
+}
+
+/// Cheap summary of what the history holds, to tell whether reconciling the
+/// limits changed anything.
+fn history_fingerprint(history: &std::collections::VecDeque<model::HistoryItem>) -> (usize, usize) {
+    (
+        history.len(),
+        history.iter().filter(|item| item.pinned).count(),
+    )
 }
 
 fn init_timing_log(label: &'static str, init_started: Instant, stage_elapsed: Duration) {

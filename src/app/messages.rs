@@ -61,11 +61,18 @@ pub enum Message {
     SettingsCaptureImagesToggled(bool),
     /// Record nothing until private mode is switched off.
     SettingsPrivateModeToggled(bool),
+    /// Save the history between sessions, or only the pinned entries.
+    SettingsPersistHistoryToggled(bool),
     /// Paste selected entries into the previously focused app.
     SettingsPasteOnActionToggled(bool),
     /// Close the clipboard popup after an entry action.
     SettingsClosePopupOnActionToggled(bool),
     ApplySettings,
+    /// The background writer finished the save started for `revision`.
+    HistoryPersisted {
+        revision: u64,
+        failed: bool,
+    },
     /// Keyboard vertical navigation, resolved by current UI state.
     KeyboardNavigateUp,
     /// Keyboard vertical navigation, resolved by current UI state.

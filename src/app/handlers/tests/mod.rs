@@ -5,6 +5,7 @@ mod history_order;
 mod hover;
 mod ipc;
 mod navigation;
+mod persistence;
 mod popup;
 mod preview;
 mod scrolling;

@@ -21,6 +21,8 @@ pub struct AppSettings {
     /// Private mode: record nothing until it is switched off again. Persisted
     /// so that a restart cannot silently resume recording.
     pub private_mode: bool,
+    /// Save the whole history between sessions; off, only pinned entries are.
+    pub persist_history: bool,
     /// Paste the selected clipboard entry into the previously focused app.
     /// Paste the selected clipboard entry into the previously focused app.
     pub paste_on_action: bool,
@@ -42,6 +44,7 @@ impl Default for AppSettings {
             schema_version: 1,
             capture_images: true,
             private_mode: false,
+            persist_history: true,
             paste_on_action: true,
             close_popup_on_action: true,
             max_history: 200,
@@ -182,6 +185,7 @@ mod tests {
         assert_eq!(settings.schema_version, 1);
         assert!(settings.capture_images);
         assert!(!settings.private_mode);
+        assert!(settings.persist_history);
         assert!(settings.paste_on_action);
         assert!(settings.close_popup_on_action);
         assert!(settings.max_history >= AppSettings::MIN_HISTORY);
@@ -199,6 +203,7 @@ mod tests {
             schema_version: 9,
             capture_images: false,
             private_mode: true,
+            persist_history: false,
             paste_on_action: false,
             close_popup_on_action: false,
             max_history: 1,
@@ -212,6 +217,7 @@ mod tests {
         assert_eq!(normalized.schema_version, 1);
         assert!(!normalized.capture_images);
         assert!(normalized.private_mode);
+        assert!(!normalized.persist_history);
         assert!(!normalized.paste_on_action);
         assert!(!normalized.close_popup_on_action);
         assert_eq!(normalized.max_history, AppSettings::MIN_HISTORY);
@@ -295,6 +301,7 @@ mod tests {
             schema_version: 1,
             capture_images: false,
             private_mode: true,
+            persist_history: false,
             paste_on_action: false,
             close_popup_on_action: true,
             max_history: 333,

@@ -82,6 +82,16 @@ pub struct AppModel {
     pub(in crate::app) popup_open_trace: RefCell<Option<PopupOpenTrace>>,
     /// Background focused-toplevel tracker used to place the toggle popup.
     pub(in crate::app) toplevel_tracker: crate::services::toplevel::Tracker,
+    /// Bumped whenever the history changes, or the settings change what is
+    /// saved of it.
+    pub(in crate::app) history_revision: u64,
+    /// Revision last written to disk by [`crate::app::handlers::persistence`].
+    pub(in crate::app) history_saved_revision: u64,
+    /// Revision of the save being written; one save runs at a time.
+    pub(in crate::app) history_save_in_flight: Option<u64>,
+    /// Manifest of the pinned-only versions, removed once its entries have
+    /// been saved in the current format.
+    pub(in crate::app) legacy_history: Option<std::path::PathBuf>,
 }
 
 pub(in crate::app) struct ImagePreview {
